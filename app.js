@@ -20,10 +20,13 @@ const CATEGORY_ICONS = [
 let supabaseClient = null;
 let currentUser = null;
 let trendChartInstance = null;
+let netComparisonChartInstance = null;
+let netMarginDonutInstance = null;
 let deferredInstallPrompt = null;
 
 // Estados de temporalidad y vistas
 let chartPeriod = '7d';        // '7d' | '30d' | '1y' | 'all'
+let netPeriod = '7d';          // '7d' | '30d' | '1y' | 'all'
 let catPeriod = '30d';         // '7d' | '30d' | '1y' | 'all'
 let catFlowFilter = 'expense'; // 'expense' | 'income'
 
@@ -658,19 +661,161 @@ function applyTheme() {
 function renderSummary() {
   document.getElementById('total-balance').textContent = formatMoney(calculateTotalBalance());
   const { income, expense } = calculatePeriodTotals(chartPeriod);
-  const net = income - expense;
   const { label } = getPeriodRange(chartPeriod);
   document.getElementById('period-income').textContent = '+' + formatMoney(income);
   document.getElementById('period-expense').textContent = '-' + formatMoney(expense);
+  document.querySelectorAll('.period-label').forEach(el => el.textContent = label);
+}
 
-  const netEl = document.getElementById('period-net');
+function renderNetPerformanceCard() {
+  const incCanvas = document.getElementById('netComparisonChart');
+  const donutCanvas = document.getElementById('netMarginDonut');
+  if (!incCanvas || !donutCanvas) return;
+
+  const { income, expense } = calculatePeriodTotals(netPeriod);
+  const net = income - expense;
+  const marginPct = income > 0 ? Math.max(0, Math.min(100, Math.round((net / income) * 100))) : 0;
+
+  const incEl = document.getElementById('net-card-income');
+  const expEl = document.getElementById('net-card-expense');
+  const netEl = document.getElementById('net-card-total');
+  const pctEl = document.getElementById('net-margin-pct');
+
+  if (incEl) incEl.textContent = '+' + formatMoney(income);
+  if (expEl) expEl.textContent = '-' + formatMoney(expense);
   if (netEl) {
     const sign = net > 0 ? '+' : net < 0 ? '-' : '';
     netEl.textContent = sign + formatMoney(Math.abs(net));
-    netEl.style.color = net > 0 ? '#10b981' : net < 0 ? '#ef4444' : '';
+    netEl.style.color = net > 0 ? '#10b981' : net < 0 ? '#ef4444' : 'var(--text-primary)';
+  }
+  if (pctEl) pctEl.textContent = `${marginPct}%`;
+
+  if (netMarginDonutInstance) netMarginDonutInstance.destroy();
+  netMarginDonutInstance = new Chart(donutCanvas.getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Margen Neto', 'Resto'],
+      datasets: [{
+        data: [marginPct, Math.max(0, 100 - marginPct)],
+        backgroundColor: [net >= 0 ? '#10b981' : '#ef4444', appConfig.darkMode ? '#1e293b' : '#e2e8f0'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '72%',
+      plugins: { legend: { display: false }, tooltip: { enabled: false } }
+    }
+  });
+
+  const { daysCount } = getPeriodRange(netPeriod);
+  const labels = [];
+  const incSeries = [];
+  const expSeries = [];
+  const netSeries = [];
+
+  let runInc = 0;
+  let runExp = 0;
+  const startCutoff = getDaysAgoStr(daysCount - 1);
+
+  for (const tx of appState.transactions) {
+    if (tx.date < startCutoff) {
+      if (tx.type === 'income') runInc += Number(tx.amount);
+      else runExp += Number(tx.amount);
+    }
   }
 
-  document.querySelectorAll('.period-label').forEach(el => el.textContent = label);
+  const dailyInc = {};
+  const dailyExp = {};
+  for (let i = daysCount - 1; i >= 0; i--) {
+    const d = getDaysAgoStr(i);
+    labels.push(formatAxisLabel(d, netPeriod));
+    dailyInc[d] = 0;
+    dailyExp[d] = 0;
+  }
+
+  for (const tx of appState.transactions) {
+    if (Object.prototype.hasOwnProperty.call(dailyInc, tx.date)) {
+      if (tx.type === 'income') dailyInc[tx.date] += Number(tx.amount);
+      else dailyExp[tx.date] += Number(tx.amount);
+    }
+  }
+
+  for (let i = daysCount - 1; i >= 0; i--) {
+    const d = getDaysAgoStr(i);
+    runInc += dailyInc[d];
+    runExp += dailyExp[d];
+    incSeries.push(Number(runInc.toFixed(2)));
+    expSeries.push(Number(runExp.toFixed(2)));
+    netSeries.push(Number((runInc - runExp).toFixed(2)));
+  }
+
+  if (netComparisonChartInstance) netComparisonChartInstance.destroy();
+
+  const mutedColor = appConfig.darkMode ? '#94a3b8' : '#64748b';
+  const gridColor = appConfig.darkMode ? 'rgba(38, 50, 72, 0.55)' : 'rgba(226, 232, 240, 0.75)';
+
+  netComparisonChartInstance = new Chart(incCanvas.getContext('2d'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Ingresos',
+          data: incSeries,
+          borderColor: '#10b981',
+          borderWidth: 1.8,
+          tension: 0.25,
+          pointRadius: 0,
+          fill: false
+        },
+        {
+          label: 'Gastos',
+          data: expSeries,
+          borderColor: '#ef4444',
+          borderWidth: 1.8,
+          tension: 0.25,
+          pointRadius: 0,
+          fill: false
+        },
+        {
+          label: 'Ganancia Neta',
+          data: netSeries,
+          borderColor: '#f59e0b',
+          borderWidth: 2,
+          tension: 0.25,
+          pointRadius: 0,
+          fill: false
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: appConfig.darkMode ? '#0f172a' : '#1e293b',
+          padding: 10,
+          cornerRadius: 10
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: mutedColor, maxTicksLimit: 6, font: { size: 10, weight: '700' } },
+          grid: { display: false },
+          border: { display: false }
+        },
+        y: {
+          ticks: { color: mutedColor, maxTicksLimit: 4, font: { size: 10 } },
+          grid: { color: gridColor, drawTicks: false },
+          border: { display: false }
+        }
+      }
+    }
+  });
 }
 
 function renderWallets() {
@@ -788,6 +933,7 @@ function renderAll() {
   renderCategoryBreakdown();
   renderBudgets();
   renderGoals();
+  renderNetPerformanceCard();
   refreshIcons();
 }
 
@@ -992,6 +1138,17 @@ document.addEventListener('DOMContentLoaded', async () => {
       chartPeriod = btn.dataset.period;
       renderSummary();
       renderTrendChart();
+    });
+  });
+
+  // Temporalidad tarjeta Balance Neto y Rendimiento
+  document.querySelectorAll('.net-tf-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.net-tf-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      netPeriod = btn.dataset.period;
+      renderNetPerformanceCard();
+      refreshIcons();
     });
   });
 
