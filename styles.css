@@ -918,7 +918,7 @@ body {
 
 .net-val-income { color: var(--green); }
 .net-val-expense { color: var(--red); }
-.net-val-positive { color: var(--green); }
+.net-val-positive { color: #f59e0b; }
 .net-val-negative { color: var(--red); }
 .net-val-neutral { color: var(--text-primary); }
 
