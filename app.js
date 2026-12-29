@@ -97,7 +97,6 @@ function getDaysAgoStr(daysAgo) {
 }
 
 function formatAxisLabel(dateStr, periodKey) {
-  // dateStr formato YYYY-MM-DD -> Día primero, luego mes
   const parts = dateStr.split('-');
   const monthIdx = Number(parts[1]) - 1;
   const dayNum = Number(parts[2]);
@@ -282,6 +281,8 @@ async function pullFromSupabase() {
         type: t.type,
         amount: Number(t.amount),
         walletId: t.wallet_id,
+        fromWalletId: t.from_wallet_id || t.wallet_id || null,
+        toWalletId: t.to_wallet_id || null,
         categoryId: t.category_id,
         date: t.date,
         note: t.note || ''
@@ -371,7 +372,7 @@ function calculateCategoryMonthlyExpense(categoryId) {
 }
 
 // ==========================================
-// GRÁFICO DE TENDENCIA (INICIALES DE MESES + LÍNEA DELGADA SIN BOLITAS)
+// GRÁFICO DE TENDENCIA
 // ==========================================
 function renderTrendChart() {
   const ctx = document.getElementById('trendChart').getContext('2d');
@@ -726,6 +727,7 @@ function renderNetPerformanceCard() {
   const startCutoff = getDaysAgoStr(daysCount - 1);
 
   for (const tx of appState.transactions) {
+    if (tx.type === 'transfer') continue;
     if (tx.date < startCutoff) {
       if (tx.type === 'income') runInc += Number(tx.amount);
       else runExp += Number(tx.amount);
@@ -742,6 +744,7 @@ function renderNetPerformanceCard() {
   }
 
   for (const tx of appState.transactions) {
+    if (tx.type === 'transfer') continue;
     if (Object.prototype.hasOwnProperty.call(dailyInc, tx.date)) {
       if (tx.type === 'income') dailyInc[tx.date] += Number(tx.amount);
       else dailyExp[tx.date] += Number(tx.amount);
@@ -970,7 +973,7 @@ function renderAll() {
 }
 
 // ==========================================
-// MODALES (MOVIMIENTO, CARTERA, CATEGORÍA, META, PRESUPUESTO)
+// MODALES
 // ==========================================
 function setTxTypeUI(type) {
   document.getElementById('tx-type').value = type;
@@ -1126,7 +1129,6 @@ function openBudgetModal(budget = null) {
   refreshIcons();
 }
 
-
 function openTransferModal(existingTx = null, presetFromId = null) {
   if (appState.wallets.length < 2) {
     showToast('Necesitas al menos 2 carteras para transferir');
@@ -1189,7 +1191,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderAll();
   await initSupabaseClient();
 
-  // Tabs principales
   document.querySelectorAll('.seg-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
@@ -1199,7 +1200,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Temporalidad gráfico (7D, 30D, 1A, TODO)
   document.querySelectorAll('.tf-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
@@ -1210,7 +1210,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Temporalidad tarjeta Balance Neto y Rendimiento
   document.querySelectorAll('.net-tf-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.net-tf-btn').forEach(b => b.classList.remove('active'));
@@ -1221,7 +1220,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Temporalidad tarjeta acumulada por categorías
   document.querySelectorAll('.cat-tf-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.cat-tf-btn').forEach(b => b.classList.remove('active'));
@@ -1232,7 +1230,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Switch Gastos / Ingresos en tarjeta acumulada por categorías
   document.querySelectorAll('.cat-flow-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.cat-flow-btn').forEach(b => b.classList.remove('active'));
@@ -1245,7 +1242,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('filter-wallet').addEventListener('change', renderTransactions);
 
-  // Apertura modales
   document.getElementById('fab-add-tx').addEventListener('click', () => openTxModal(null));
   document.getElementById('btn-new-wallet').addEventListener('click', () => openWalletModal(null));
   document.getElementById('btn-open-transfer').addEventListener('click', () => openTransferModal(null));
@@ -1277,8 +1273,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       id: editId || generateId('tf'),
       type: 'transfer',
       amount,
+      walletId: fromWalletId,
       fromWalletId,
       toWalletId,
+      categoryId: null,
       date,
       note
     };
@@ -1295,7 +1293,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     saveLocalState();
     renderAll();
     document.getElementById('modal-transfer').classList.add('hidden');
+
+    await pushToSupabase('transactions', {
+      id: txData.id,
+      type: txData.type,
+      amount: txData.amount,
+      date: txData.date,
+      wallet_id: txData.fromWalletId,
+      from_wallet_id: txData.fromWalletId,
+      to_wallet_id: txData.toWalletId,
+      category_id: null,
+      note: txData.note
+    });
   });
+
   document.getElementById('btn-new-cat').addEventListener('click', () => openCategoryModal(null));
   document.getElementById('btn-new-goal').addEventListener('click', () => openGoalModal(null));
   document.getElementById('btn-new-budget').addEventListener('click', () => openBudgetModal(null));
@@ -1304,7 +1315,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     refreshIcons();
   });
 
-  // Cerrar modales
   document.querySelectorAll('.icon-close').forEach(btn => {
     btn.addEventListener('click', () => {
       document.getElementById(btn.dataset.close).classList.add('hidden');
@@ -1317,12 +1327,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Switch Gasto / Ingreso en modal movimiento
   document.querySelectorAll('.type-pill').forEach(btn => {
     btn.addEventListener('click', () => setTxTypeUI(btn.dataset.txType));
   });
 
-  // GUARDAR / EDITAR MOVIMIENTO
   document.getElementById('form-tx').addEventListener('submit', async (e) => {
     e.preventDefault();
     const existingId = document.getElementById('tx-id').value;
@@ -1371,7 +1379,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     await deleteFromSupabase('transactions', id);
   });
 
-  // GUARDAR / EDITAR CARTERA
   document.getElementById('form-wallet').addEventListener('submit', async (e) => {
     e.preventDefault();
     const existingId = document.getElementById('wallet-id').value;
@@ -1418,7 +1425,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     await deleteFromSupabase('wallets', id);
   });
 
-  // GUARDAR / EDITAR CATEGORÍA
   document.getElementById('form-category').addEventListener('submit', async (e) => {
     e.preventDefault();
     const existingId = document.getElementById('cat-id').value;
@@ -1457,7 +1463,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     await deleteFromSupabase('categories', id);
   });
 
-  // GUARDAR / EDITAR META
   document.getElementById('form-goal').addEventListener('submit', async (e) => {
     e.preventDefault();
     const existingId = document.getElementById('goal-id').value;
@@ -1500,7 +1505,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     await deleteFromSupabase('goals', id);
   });
 
-  // GUARDAR / EDITAR PRESUPUESTO
   document.getElementById('form-budget').addEventListener('submit', async (e) => {
     e.preventDefault();
     const existingId = document.getElementById('budget-id').value;
@@ -1543,7 +1547,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     await deleteFromSupabase('budgets', id);
   });
 
-  // TEMAS Y COLORES
   document.querySelectorAll('.color-dot').forEach(dot => {
     dot.addEventListener('click', () => {
       appConfig.accent = dot.dataset.accent;
@@ -1567,7 +1570,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderTrendChart();
   });
 
-  // INICIO DE SESIÓN SUPABASE
   document.getElementById('form-auth').addEventListener('submit', async (e) => {
     e.preventDefault();
     appConfig.supabaseUrl = document.getElementById('sb-url').value.trim();
@@ -1645,7 +1647,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     showToast('Sincronizado con la nube');
   });
 
-  // INSTALAR PWA
   document.getElementById('btn-install-pwa').addEventListener('click', async () => {
     if (!deferredInstallPrompt) return;
     deferredInstallPrompt.prompt();
