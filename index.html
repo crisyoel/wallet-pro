@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Wallet Pro · Control Financiero</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- HEADER HERO -->
+    <header class="hero-header">
+      <div class="hero-top">
+        <div class="balance-block">
+          <span class="hero-label">Patrimonio Total</span>
+          <h1 id="total-balance" class="hero-amount">$0.00</h1>
+        </div>
+        <div class="hero-controls">
+          <span id="sync-badge" class="status-pill local">
+            <i data-lucide="hard-drive" class="icon-xs"></i>
+            <span id="sync-text">Local</span>
+          </span>
+          <button id="btn-open-config" class="glass-icon-btn" aria-label="Configuración">
+            <i data-lucide="settings" class="icon-sm"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- MÉTRICAS DEL PERIODO (CONTRASTE PAREJO INDEPENDIENTE DEL COLOR HERO) -->
+      <div class="kpi-grid">
+        <div class="kpi-card income-card">
+          <div class="kpi-icon-wrap income">
+            <i data-lucide="arrow-down-left" class="icon-sm"></i>
+          </div>
+          <div>
+            <span class="kpi-label">Ingresos (<span class="period-label">7D</span>)</span>
+            <strong id="period-income" class="kpi-value">+$0.00</strong>
+          </div>
+        </div>
+        <div class="kpi-card expense-card">
+          <div class="kpi-icon-wrap expense">
+            <i data-lucide="arrow-up-right" class="icon-sm"></i>
+          </div>
+          <div>
+            <span class="kpi-label">Gastos (<span class="period-label">7D</span>)</span>
+            <strong id="period-expense" class="kpi-value">-$0.00</strong>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- NAVEGACIÓN SEGMENTADA -->
+    <nav class="segmented-nav">
+      <button class="seg-btn active" data-tab="tab-dashboard">
+        <i data-lucide="layout-dashboard" class="icon-xs"></i>
+        <span>Resumen</span>
+      </button>
+      <button class="seg-btn" data-tab="tab-wallets">
+        <i data-lucide="wallet" class="icon-xs"></i>
+        <span>Carteras</span>
+      </button>
+      <button class="seg-btn" data-tab="tab-categories">
+        <i data-lucide="tags" class="icon-xs"></i>
+        <span>Categorías</span>
+      </button>
+      <button class="seg-btn" data-tab="tab-goals">
+        <i data-lucide="target" class="icon-xs"></i>
+        <span>Metas</span>
+      </button>
+    </nav>
+
+    <!-- VISTA 1: RESUMEN -->
+    <main id="tab-dashboard" class="view-pane active">
+      <!-- TARJETA 1: EVOLUCIÓN DE BALANCE (7D, 30D, 1A, TODO) -->
+      <section class="surface-card">
+        <div class="section-head">
+          <div>
+            <h2>Evolución de Balance</h2>
+            <p class="section-sub">Tendencia acumulada</p>
+          </div>
+          <div class="pill-group" id="chart-tf-group">
+            <button class="tf-btn active" data-period="7d">7D</button>
+            <button class="tf-btn" data-period="30d">30D</button>
+            <button class="tf-btn" data-period="1y">1A</button>
+            <button class="tf-btn" data-period="all">TODO</button>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </section>
+
+      <!-- TARJETA 2: MOVIMIENTOS RECIENTES -->
+      <section class="surface-card">
+        <div class="section-head">
+          <h2>Movimientos</h2>
+          <div class="select-wrap">
+            <select id="filter-wallet" class="modern-select">
+              <option value="all">Todas las carteras</option>
+            </select>
+          </div>
+        </div>
+        <ul id="transactions-list" class="tx-feed"></ul>
+      </section>
+
+      <!-- TARJETA 3: ACUMULADO POR CATEGORÍAS -->
+      <section class="surface-card">
+        <div class="section-head">
+          <div>
+            <h2>Balance por Categorías</h2>
+            <p class="section-sub">Acumulado total por rubro</p>
+          </div>
+          <div class="pill-group" id="cat-tf-group">
+            <button class="cat-tf-btn" data-period="7d">7D</button>
+            <button class="cat-tf-btn active" data-period="30d">30D</button>
+            <button class="cat-tf-btn" data-period="1y">1A</button>
+            <button class="cat-tf-btn" data-period="all">TODO</button>
+          </div>
+        </div>
+
+        <div class="cat-summary-bar">
+          <div class="cat-flow-switch">
+            <button type="button" class="cat-flow-btn active expense" data-flow="expense">Gastos</button>
+            <button type="button" class="cat-flow-btn income" data-flow="income">Ingresos</button>
+          </div>
+          <div class="cat-total-pill">
+            <span class="cat-total-lbl">Total:</span>
+            <strong id="cat-breakdown-total" class="cat-total-val">$0.00</strong>
+          </div>
+        </div>
+
+        <div id="category-breakdown-list" class="cat-breakdown-list"></div>
+      </section>
+    </main>
+
+    <!-- VISTA 2: CARTERAS -->
+    <main id="tab-wallets" class="view-pane">
+      <section class="surface-card">
+        <div class="section-head">
+          <div>
+            <h2>Mis Carteras</h2>
+            <p class="section-sub">Toca una tarjeta para editar</p>
+          </div>
+          <button id="btn-new-wallet" class="btn-soft">
+            <i data-lucide="plus" class="icon-xs"></i>
+            <span>Nueva</span>
+          </button>
+        </div>
+        <div id="wallets-grid" class="wallets-grid"></div>
+      </section>
+    </main>
+
+    <!-- VISTA 3: CATEGORÍAS -->
+    <main id="tab-categories" class="view-pane">
+      <section class="surface-card">
+        <div class="section-head">
+          <div>
+            <h2>Categorías</h2>
+            <p class="section-sub">Toca una categoría para editar</p>
+          </div>
+          <button id="btn-new-cat" class="btn-soft">
+            <i data-lucide="plus" class="icon-xs"></i>
+            <span>Nueva</span>
+          </button>
+        </div>
+
+        <div class="cat-split">
+          <div>
+            <span class="group-title">Gastos</span>
+            <div id="expense-cats-list" class="cat-stack"></div>
+          </div>
+          <div>
+            <span class="group-title">Ingresos</span>
+            <div id="income-cats-list" class="cat-stack"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- VISTA 4: METAS Y PRESUPUESTOS (NUEVA) -->
+    <main id="tab-goals" class="view-pane">
+      <!-- SUB-BLOQUE PRESUPUESTOS -->
+      <section class="surface-card">
+        <div class="section-head">
+          <div>
+            <h2>Presupuestos Mensuales</h2>
+            <p class="section-sub">Límite de gasto por categoría</p>
+          </div>
+          <button id="btn-new-budget" class="btn-soft">
+            <i data-lucide="plus" class="icon-xs"></i>
+            <span>Límite</span>
+          </button>
+        </div>
+        <div id="budgets-list" class="goals-stack"></div>
+      </section>
+
+      <!-- SUB-BLOQUE METAS DE AHORRO -->
+      <section class="surface-card">
+        <div class="section-head">
+          <div>
+            <h2>Metas de Ahorro</h2>
+            <p class="section-sub">Toca una meta para abonar o editar</p>
+          </div>
+          <button id="btn-new-goal" class="btn-soft">
+            <i data-lucide="plus" class="icon-xs"></i>
+            <span>Nueva Meta</span>
+          </button>
+        </div>
+        <div id="goals-list" class="goals-stack"></div>
+      </section>
+    </main>
+
+    <!-- BOTÓN FLOTANTE PRINCIPAL -->
+    <button id="fab-add-tx" class="fab-btn" aria-label="Nuevo movimiento">
+      <i data-lucide="plus" class="icon-md"></i>
+    </button>
+  </div>
+
+  <!-- ==========================================
+       MODAL 1: CREAR / EDITAR MOVIMIENTO
+       ========================================== -->
+  <div id="modal-tx" class="sheet-backdrop hidden">
+    <div class="sheet-modal">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 id="modal-tx-title">Nuevo Movimiento</h3>
+        <button class="icon-close" data-close="modal-tx">
+          <i data-lucide="x" class="icon-sm"></i>
+        </button>
+      </div>
+
+      <form id="form-tx">
+        <input type="hidden" id="tx-id">
+        <input type="hidden" id="tx-type" value="expense">
+
+        <div class="type-switcher">
+          <button type="button" class="type-pill active expense" data-tx-type="expense">
+            <i data-lucide="arrow-up-right" class="icon-xs"></i> Gasto
+          </button>
+          <button type="button" class="type-pill income" data-tx-type="income">
+            <i data-lucide="arrow-down-left" class="icon-xs"></i> Ingreso
+          </button>
+        </div>
+
+        <div class="amount-input-box">
+          <span class="currency-prefix">$</span>
+          <input type="number" id="tx-amount" step="0.01" min="0.01" placeholder="0.00" required>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="tx-wallet">Cartera</label>
+            <select id="tx-wallet" required></select>
+          </div>
+          <div class="field">
+            <label for="tx-category">Categoría</label>
+            <select id="tx-category" required></select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="tx-date">Fecha</label>
+            <input type="date" id="tx-date" required>
+          </div>
+          <div class="field">
+            <label for="tx-note">Nota / Concepto</label>
+            <input type="text" id="tx-note" placeholder="Opcional...">
+          </div>
+        </div>
+
+        <div class="modal-footer-actions">
+          <button type="button" id="btn-delete-tx" class="btn-danger hidden">
+            <i data-lucide="trash-2" class="icon-xs"></i> Eliminar
+          </button>
+          <button type="submit" class="btn-primary flex-1">Guardar Movimiento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL 2: CREAR / EDITAR CARTERA
+       ========================================== -->
+  <div id="modal-wallet" class="sheet-backdrop hidden">
+    <div class="sheet-modal">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 id="modal-wallet-title">Nueva Cartera</h3>
+        <button class="icon-close" data-close="modal-wallet">
+          <i data-lucide="x" class="icon-sm"></i>
+        </button>
+      </div>
+
+      <form id="form-wallet">
+        <input type="hidden" id="wallet-id">
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="wallet-name">Nombre de cartera</label>
+            <input type="text" id="wallet-name" placeholder="Ej. Yappy, Banco, Efectivo" required>
+          </div>
+          <div class="field">
+            <label for="wallet-balance">Saldo Inicial ($)</label>
+            <input type="number" id="wallet-balance" step="0.01" value="0.00" required>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="wallet-type">Tipo de cuenta</label>
+            <select id="wallet-type">
+              <option value="Efectivo">Efectivo</option>
+              <option value="Banco">Cuenta Bancaria</option>
+              <option value="Digital">Billetera Digital</option>
+              <option value="Cripto">Criptomonedas</option>
+              <option value="Ahorro">Ahorros</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="wallet-color">Color de tarjeta</label>
+            <input type="color" id="wallet-color" value="#2563eb">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Ícono de cartera</label>
+          <div id="wallet-icon-picker" class="icon-picker-grid"></div>
+          <input type="hidden" id="wallet-icon" value="wallet">
+        </div>
+
+        <div class="modal-footer-actions">
+          <button type="button" id="btn-delete-wallet" class="btn-danger hidden">
+            <i data-lucide="trash-2" class="icon-xs"></i> Eliminar
+          </button>
+          <button type="submit" class="btn-primary flex-1">Guardar Cartera</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL 3: CREAR / EDITAR CATEGORÍA
+       ========================================== -->
+  <div id="modal-category" class="sheet-backdrop hidden">
+    <div class="sheet-modal">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 id="modal-cat-title">Nueva Categoría</h3>
+        <button class="icon-close" data-close="modal-category">
+          <i data-lucide="x" class="icon-sm"></i>
+        </button>
+      </div>
+
+      <form id="form-category">
+        <input type="hidden" id="cat-id">
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="cat-name">Nombre</label>
+            <input type="text" id="cat-name" placeholder="Ej. Alimentación, Impuestos" required>
+          </div>
+          <div class="field">
+            <label for="cat-type">Flujo</label>
+            <select id="cat-type">
+              <option value="expense">Gasto</option>
+              <option value="income">Ingreso</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="cat-color">Color identificador</label>
+          <input type="color" id="cat-color" value="#ef4444">
+        </div>
+
+        <div class="field">
+          <label>Ícono</label>
+          <div id="cat-icon-picker" class="icon-picker-grid"></div>
+          <input type="hidden" id="cat-icon" value="utensils">
+        </div>
+
+        <div class="modal-footer-actions">
+          <button type="button" id="btn-delete-cat" class="btn-danger hidden">
+            <i data-lucide="trash-2" class="icon-xs"></i> Eliminar
+          </button>
+          <button type="submit" class="btn-primary flex-1">Guardar Categoría</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL 4: CREAR / EDITAR META DE AHORRO
+       ========================================== -->
+  <div id="modal-goal" class="sheet-backdrop hidden">
+    <div class="sheet-modal">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 id="modal-goal-title">Nueva Meta</h3>
+        <button class="icon-close" data-close="modal-goal">
+          <i data-lucide="x" class="icon-sm"></i>
+        </button>
+      </div>
+
+      <form id="form-goal">
+        <input type="hidden" id="goal-id">
+
+        <div class="field">
+          <label for="goal-name">Nombre de la meta</label>
+          <input type="text" id="goal-name" placeholder="Ej. Fondo emergencia, Moto nueva" required>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="goal-saved">Ahorrado actual ($)</label>
+            <input type="number" id="goal-saved" step="0.01" min="0" value="0.00" required>
+          </div>
+          <div class="field">
+            <label for="goal-target">Monto objetivo ($)</label>
+            <input type="number" id="goal-target" step="0.01" min="0.01" placeholder="1000.00" required>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="goal-quick-add">Abono rápido (+$)</label>
+            <input type="number" id="goal-quick-add" step="0.01" min="0" placeholder="0.00">
+          </div>
+          <div class="field">
+            <label for="goal-color">Color</label>
+            <input type="color" id="goal-color" value="#10b981">
+          </div>
+        </div>
+
+        <div class="modal-footer-actions">
+          <button type="button" id="btn-delete-goal" class="btn-danger hidden">
+            <i data-lucide="trash-2" class="icon-xs"></i> Eliminar
+          </button>
+          <button type="submit" class="btn-primary flex-1">Guardar Meta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL 5: CREAR / EDITAR PRESUPUESTO
+       ========================================== -->
+  <div id="modal-budget" class="sheet-backdrop hidden">
+    <div class="sheet-modal">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 id="modal-budget-title">Presupuesto Mensual</h3>
+        <button class="icon-close" data-close="modal-budget">
+          <i data-lucide="x" class="icon-sm"></i>
+        </button>
+      </div>
+
+      <form id="form-budget">
+        <input type="hidden" id="budget-id">
+
+        <div class="field">
+          <label for="budget-category">Categoría de gasto</label>
+          <select id="budget-category" required></select>
+        </div>
+
+        <div class="field">
+          <label for="budget-limit">Límite mensual ($)</label>
+          <input type="number" id="budget-limit" step="0.01" min="1" placeholder="250.00" required>
+        </div>
+
+        <div class="modal-footer-actions">
+          <button type="button" id="btn-delete-budget" class="btn-danger hidden">
+            <i data-lucide="trash-2" class="icon-xs"></i> Eliminar
+          </button>
+          <button type="submit" class="btn-primary flex-1">Guardar Presupuesto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL 6: CONFIGURACIÓN, CUENTA SUPABASE Y PWA
+       ========================================== -->
+  <div id="modal-config" class="sheet-backdrop hidden">
+    <div class="sheet-modal">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3>Preferencias y Cuenta</h3>
+        <button class="icon-close" data-close="modal-config">
+          <i data-lucide="x" class="icon-sm"></i>
+        </button>
+      </div>
+
+      <!-- INSTALACIÓN PWA -->
+      <div id="install-pwa-box" class="config-block hidden">
+        <button type="button" id="btn-install-pwa" class="btn-primary full-width">
+          <i data-lucide="download" class="icon-xs"></i> Instalar Aplicación en Dispositivo
+        </button>
+      </div>
+
+      <!-- APARIENCIA -->
+      <div class="config-block">
+        <span class="config-title">Tema de color</span>
+        <div class="swatches-row">
+          <button type="button" class="color-dot" data-accent="#2563eb" style="background:#2563eb"></button>
+          <button type="button" class="color-dot" data-accent="#059669" style="background:#059669"></button>
+          <button type="button" class="color-dot" data-accent="#7c3aed" style="background:#7c3aed"></button>
+          <button type="button" class="color-dot" data-accent="#ea580c" style="background:#ea580c"></button>
+          <button type="button" class="color-dot" data-accent="#0f172a" style="background:#0f172a"></button>
+          <input type="color" id="custom-accent-picker" value="#2563eb" title="Personalizado">
+        </div>
+
+        <label class="toggle-line">
+          <span>Modo Oscuro</span>
+          <input type="checkbox" id="toggle-dark-mode">
+        </label>
+      </div>
+
+      <!-- INICIO DE SESIÓN SUPABASE -->
+      <div class="config-block">
+        <span class="config-title">Cuenta y Sincronización Supabase</span>
+        <p class="config-desc">Inicia sesión con tu correo y contraseña para sincronizar tus datos en la nube.</p>
+
+        <div id="auth-logged-in" class="auth-session-box hidden">
+          <div class="auth-user-info">
+            <i data-lucide="user-check" class="icon-sm"></i>
+            <span id="auth-user-email">usuario@correo.com</span>
+          </div>
+          <div class="modal-footer-actions">
+            <button type="button" id="btn-sync-now" class="btn-secondary flex-1">Sincronizar</button>
+            <button type="button" id="btn-logout" class="btn-danger">Salir</button>
+          </div>
+        </div>
+
+        <form id="form-auth">
+          <div class="field">
+            <label for="sb-url">Supabase Project URL</label>
+            <input type="url" id="sb-url" placeholder="https://tu-proyecto.supabase.co" required>
+          </div>
+          <div class="field">
+            <label for="sb-key">Supabase Anon Key</label>
+            <input type="text" id="sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." required>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="auth-email">Correo electrónico</label>
+              <input type="email" id="auth-email" placeholder="tu@correo.com" required>
+            </div>
+            <div class="field">
+              <label for="auth-password">Contraseña</label>
+              <input type="password" id="auth-password" placeholder="••••••••" required>
+            </div>
+          </div>
+          <div class="modal-footer-actions">
+            <button type="button" id="btn-signup" class="btn-secondary">Crear Cuenta</button>
+            <button type="submit" class="btn-primary flex-1">Iniciar Sesión</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTIFICACIÓN FLOTANTE (TOAST) -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
