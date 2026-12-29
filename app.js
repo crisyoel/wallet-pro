@@ -94,7 +94,6 @@ function getDaysAgoStr(daysAgo) {
 }
 
 function formatAxisLabel(dateStr, periodKey) {
-  // dateStr formato YYYY-MM-DD
   const parts = dateStr.split('-');
   const monthIdx = Number(parts[1]) - 1;
   const dayNum = Number(parts[2]);
@@ -260,7 +259,7 @@ async function pullFromSupabase() {
       supabaseClient.from('budgets').select('*')
     ]);
 
-    if (!wRes.error && wRes.data && wRes.data.length > 0) {
+    if (!wRes.error && Array.isArray(wRes.data) && wRes.data.length > 0) {
       appState.wallets = wRes.data.map(w => ({
         id: w.id,
         name: w.name,
@@ -270,10 +269,10 @@ async function pullFromSupabase() {
         icon: w.icon || 'wallet'
       }));
     }
-    if (!cRes.error && cRes.data && cRes.data.length > 0) {
+    if (!cRes.error && Array.isArray(cRes.data) && cRes.data.length > 0) {
       appState.categories = cRes.data;
     }
-    if (!tRes.error && tRes.data) {
+    if (!tRes.error && Array.isArray(tRes.data) && (tRes.data.length > 0 || appState.transactions.length === 0)) {
       appState.transactions = tRes.data.map(t => ({
         id: t.id,
         type: t.type,
@@ -284,7 +283,7 @@ async function pullFromSupabase() {
         note: t.note || ''
       }));
     }
-    if (!gRes.error && gRes.data) {
+    if (!gRes.error && Array.isArray(gRes.data) && (gRes.data.length > 0 || appState.goals.length === 0)) {
       appState.goals = gRes.data.map(g => ({
         id: g.id,
         name: g.name,
@@ -293,7 +292,7 @@ async function pullFromSupabase() {
         color: g.color || '#10b981'
       }));
     }
-    if (!bRes.error && bRes.data) {
+    if (!bRes.error && Array.isArray(bRes.data) && (bRes.data.length > 0 || appState.budgets.length === 0)) {
       appState.budgets = bRes.data.map(b => ({
         id: b.id,
         categoryId: b.category_id,
@@ -313,6 +312,51 @@ async function pushToSupabase(table, payload) {
   const record = { ...payload, user_id: currentUser.id };
   const { error } = await supabaseClient.from(table).upsert(record);
   if (error) console.error(`Error upsert ${table}:`, error.message);
+}
+
+async function pushAllToSupabase() {
+  if (!supabaseClient || !currentUser) return false;
+
+  for (const w of appState.wallets) {
+    await pushToSupabase('wallets', {
+      id: w.id,
+      name: w.name,
+      type: w.type,
+      initial_balance: Number(w.initialBalance) || 0,
+      color: w.color,
+      icon: w.icon || 'wallet'
+    });
+  }
+
+  for (const c of appState.categories) {
+    await pushToSupabase('categories', c);
+  }
+
+  for (const t of appState.transactions) {
+    await pushToSupabase('transactions', {
+      id: t.id,
+      type: t.type,
+      amount: Number(t.amount) || 0,
+      date: t.date,
+      wallet_id: t.walletId,
+      category_id: t.categoryId,
+      note: t.note || ''
+    });
+  }
+
+  for (const g of appState.goals) {
+    await pushToSupabase('goals', g);
+  }
+
+  for (const b of appState.budgets) {
+    await pushToSupabase('budgets', {
+      id: b.id,
+      category_id: b.categoryId,
+      monthly_limit: Number(b.monthlyLimit) || 0
+    });
+  }
+
+  return true;
 }
 
 async function deleteFromSupabase(table, id) {
@@ -364,7 +408,7 @@ function calculateCategoryMonthlyExpense(categoryId) {
 }
 
 // ==========================================
-// GRÁFICO DE TENDENCIA (INICIALES DE MESES + LÍNEA DELGADA SIN BOLITAS)
+// GRÁFICO DE TENDENCIA
 // ==========================================
 function renderTrendChart() {
   const ctx = document.getElementById('trendChart').getContext('2d');
@@ -783,7 +827,7 @@ function renderAll() {
 }
 
 // ==========================================
-// MODALES (MOVIMIENTO, CARTERA, CATEGORÍA, META, PRESUPUESTO)
+// MODALES
 // ==========================================
 function setTxTypeUI(type) {
   document.getElementById('tx-type').value = type;
@@ -975,7 +1019,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Temporalidad gráfico (7D, 30D, 1A, TODO)
+  // Temporalidad gráfico
   document.querySelectorAll('.tf-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
@@ -997,7 +1041,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Switch Gastos / Ingresos en tarjeta acumulada por categorías
+  // Switch Gastos / Ingresos
   document.querySelectorAll('.cat-flow-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.cat-flow-btn').forEach(b => b.classList.remove('active'));
@@ -1353,14 +1397,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     showToast('Sesión cerrada');
   });
 
-  document.getElementById('btn-sync-now').addEventListener('click', async () => {
+  const handleManualSync = async () => {
     if (!supabaseClient || !currentUser) {
       showToast('Inicia sesión primero');
       return;
     }
+    showToast('Subiendo cambios a la nube...');
+    await pushAllToSupabase();
     await pullFromSupabase();
     showToast('Sincronizado con la nube');
-  });
+  };
+
+  document.getElementById('btn-sync-now').addEventListener('click', handleManualSync);
+  document.getElementById('btn-sync-now-modal').addEventListener('click', handleManualSync);
 
   // INSTALAR PWA
   document.getElementById('btn-install-pwa').addEventListener('click', async () => {
