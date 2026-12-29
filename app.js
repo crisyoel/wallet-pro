@@ -333,7 +333,10 @@ function calculateWalletBalance(walletId) {
 
   let balance = Number(wallet.initialBalance) || 0;
   for (const tx of appState.transactions) {
-    if (tx.walletId === walletId) {
+    if (tx.type === 'transfer') {
+      if (tx.fromWalletId === walletId) balance -= Number(tx.amount);
+      if (tx.toWalletId === walletId) balance += Number(tx.amount);
+    } else if (tx.walletId === walletId) {
       balance += tx.type === 'income' ? Number(tx.amount) : -Number(tx.amount);
     }
   }
@@ -350,6 +353,7 @@ function calculatePeriodTotals(periodKey) {
   let expense = 0;
 
   for (const tx of appState.transactions) {
+    if (tx.type === 'transfer') continue;
     if (tx.date >= startStr && tx.date <= endStr) {
       if (tx.type === 'income') income += Number(tx.amount);
       else expense += Number(tx.amount);
@@ -385,6 +389,7 @@ function renderTrendChart() {
   let runningBalance = appState.wallets.reduce((acc, w) => acc + Number(w.initialBalance), 0);
 
   for (const tx of appState.transactions) {
+    if (tx.type === 'transfer') continue;
     const delta = tx.type === 'income' ? Number(tx.amount) : -Number(tx.amount);
     if (tx.date < startStr) {
       runningBalance += delta;
@@ -890,7 +895,11 @@ function renderTransactions() {
   list.innerHTML = '';
 
   const filtered = appState.transactions
-    .filter(tx => walletFilter === 'all' || tx.walletId === walletFilter)
+    .filter(tx => {
+      if (walletFilter === 'all') return true;
+      if (tx.type === 'transfer') return tx.fromWalletId === walletFilter || tx.toWalletId === walletFilter;
+      return tx.walletId === walletFilter;
+    })
     .sort((a, b) => b.date.localeCompare(a.date));
 
   if (filtered.length === 0) {
@@ -899,28 +908,50 @@ function renderTransactions() {
   }
 
   filtered.forEach(tx => {
-    const cat = appState.categories.find(c => c.id === tx.categoryId) || { name: 'General', icon: 'circle-dot', color: '#64748b' };
-    const wallet = appState.wallets.find(w => w.id === tx.walletId) || { name: 'Cartera' };
-    const sign = tx.type === 'income' ? '+' : '-';
-
     const li = document.createElement('li');
     li.className = 'tx-row';
-    li.innerHTML = `
-      <div class="tx-left">
-        <div class="tx-badge-icon" style="background:${cat.color}">
-          <i data-lucide="${cat.icon || 'tag'}" class="icon-sm"></i>
+
+    if (tx.type === 'transfer') {
+      const fromW = appState.wallets.find(w => w.id === tx.fromWalletId) || { name: 'Origen' };
+      const toW = appState.wallets.find(w => w.id === tx.toWalletId) || { name: 'Destino' };
+      li.innerHTML = `
+        <div class="tx-left">
+          <div class="tx-badge-icon" style="background:var(--accent)">
+            <i data-lucide="arrow-left-right" class="icon-sm"></i>
+          </div>
+          <div class="tx-details">
+            <div class="tx-title">${fromW.name} → ${toW.name}${tx.note ? ` · ${tx.note}` : ''}</div>
+            <div class="tx-sub">Transferencia · ${tx.date}</div>
+          </div>
         </div>
-        <div class="tx-details">
-          <div class="tx-title">${cat.name}${tx.note ? ` · ${tx.note}` : ''}</div>
-          <div class="tx-sub">${wallet.name} · ${tx.date}</div>
+        <div class="tx-right">
+          <span class="tx-val transfer">${formatMoney(tx.amount)}</span>
+          <i data-lucide="chevron-right" class="icon-xs chevron-hint"></i>
         </div>
-      </div>
-      <div class="tx-right">
-        <span class="tx-val ${tx.type}">${sign}${formatMoney(tx.amount)}</span>
-        <i data-lucide="chevron-right" class="icon-xs chevron-hint"></i>
-      </div>
-    `;
-    li.addEventListener('click', () => openTxModal(tx));
+      `;
+      li.addEventListener('click', () => openTransferModal(tx));
+    } else {
+      const cat = appState.categories.find(c => c.id === tx.categoryId) || { name: 'General', icon: 'circle-dot', color: '#64748b' };
+      const wallet = appState.wallets.find(w => w.id === tx.walletId) || { name: 'Cartera' };
+      const sign = tx.type === 'income' ? '+' : '-';
+      li.innerHTML = `
+        <div class="tx-left">
+          <div class="tx-badge-icon" style="background:${cat.color}">
+            <i data-lucide="${cat.icon || 'tag'}" class="icon-sm"></i>
+          </div>
+          <div class="tx-details">
+            <div class="tx-title">${cat.name}${tx.note ? ` · ${tx.note}` : ''}</div>
+            <div class="tx-sub">${wallet.name} · ${tx.date}</div>
+          </div>
+        </div>
+        <div class="tx-right">
+          <span class="tx-val ${tx.type}">${sign}${formatMoney(tx.amount)}</span>
+          <i data-lucide="chevron-right" class="icon-xs chevron-hint"></i>
+        </div>
+      `;
+      li.addEventListener('click', () => openTxModal(tx));
+    }
+
     list.appendChild(li);
   });
 }
@@ -1095,6 +1126,43 @@ function openBudgetModal(budget = null) {
   refreshIcons();
 }
 
+
+function openTransferModal(existingTx = null, presetFromId = null) {
+  if (appState.wallets.length < 2) {
+    showToast('Necesitas al menos 2 carteras para transferir');
+    return;
+  }
+
+  const fromSel = document.getElementById('tf-from-wallet');
+  const toSel = document.getElementById('tf-to-wallet');
+  const optionsHtml = appState.wallets
+    .map(w => `<option value="${w.id}">${w.name} (${formatMoney(calculateWalletBalance(w.id))})</option>`)
+    .join('');
+
+  fromSel.innerHTML = optionsHtml;
+  toSel.innerHTML = optionsHtml;
+
+  if (existingTx) {
+    fromSel.value = existingTx.fromWalletId;
+    toSel.value = existingTx.toWalletId;
+    document.getElementById('tf-amount').value = existingTx.amount;
+    document.getElementById('tf-date').value = existingTx.date;
+    document.getElementById('tf-note').value = existingTx.note || '';
+    document.getElementById('form-transfer').dataset.editId = existingTx.id;
+  } else {
+    document.getElementById('form-transfer').dataset.editId = '';
+    fromSel.value = presetFromId || appState.wallets[0].id;
+    const secondWallet = appState.wallets.find(w => w.id !== fromSel.value) || appState.wallets[0];
+    toSel.value = secondWallet.id;
+    document.getElementById('tf-amount').value = '';
+    document.getElementById('tf-date').value = getTodayStr();
+    document.getElementById('tf-note').value = '';
+  }
+
+  document.getElementById('modal-transfer').classList.remove('hidden');
+  refreshIcons();
+}
+
 // ==========================================
 // PWA SERVICE WORKER & INSTALL PROMPT
 // ==========================================
@@ -1180,6 +1248,54 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Apertura modales
   document.getElementById('fab-add-tx').addEventListener('click', () => openTxModal(null));
   document.getElementById('btn-new-wallet').addEventListener('click', () => openWalletModal(null));
+  document.getElementById('btn-open-transfer').addEventListener('click', () => openTransferModal(null));
+  document.getElementById('btn-tx-to-transfer').addEventListener('click', () => {
+    const currentWalletId = document.getElementById('tx-wallet').value;
+    document.getElementById('modal-tx').classList.add('hidden');
+    openTransferModal(null, currentWalletId);
+  });
+
+  document.getElementById('form-transfer').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fromWalletId = document.getElementById('tf-from-wallet').value;
+    const toWalletId = document.getElementById('tf-to-wallet').value;
+    const amount = parseFloat(document.getElementById('tf-amount').value);
+    const date = document.getElementById('tf-date').value;
+    const note = document.getElementById('tf-note').value.trim();
+
+    if (!fromWalletId || !toWalletId || fromWalletId === toWalletId) {
+      showToast('Elige dos carteras distintas');
+      return;
+    }
+    if (!amount || amount <= 0) {
+      showToast('Ingresa un monto válido');
+      return;
+    }
+
+    const editId = e.currentTarget.dataset.editId || '';
+    const txData = {
+      id: editId || generateId('tf'),
+      type: 'transfer',
+      amount,
+      fromWalletId,
+      toWalletId,
+      date,
+      note
+    };
+
+    if (editId) {
+      const idx = appState.transactions.findIndex(t => t.id === editId);
+      if (idx !== -1) appState.transactions[idx] = txData;
+      showToast('Transferencia actualizada');
+    } else {
+      appState.transactions.unshift(txData);
+      showToast('Transferencia realizada');
+    }
+
+    saveLocalState();
+    renderAll();
+    document.getElementById('modal-transfer').classList.add('hidden');
+  });
   document.getElementById('btn-new-cat').addEventListener('click', () => openCategoryModal(null));
   document.getElementById('btn-new-goal').addEventListener('click', () => openGoalModal(null));
   document.getElementById('btn-new-budget').addEventListener('click', () => openBudgetModal(null));
