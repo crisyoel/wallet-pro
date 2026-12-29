@@ -94,16 +94,16 @@ function getDaysAgoStr(daysAgo) {
 }
 
 function formatAxisLabel(dateStr, periodKey) {
-  // dateStr formato YYYY-MM-DD
+  // dateStr formato YYYY-MM-DD -> Día primero, luego mes
   const parts = dateStr.split('-');
   const monthIdx = Number(parts[1]) - 1;
   const dayNum = Number(parts[2]);
   const monthLabel = MONTH_SHORT_NAMES[monthIdx] || '';
 
   if (periodKey === '1y' || periodKey === 'all') {
-    return `${monthLabel} '${parts[0].slice(2)}`;
+    return `'${parts[0].slice(2)} ${monthLabel}`;
   }
-  return `${monthLabel} ${dayNum}`;
+  return `${dayNum} ${monthLabel}`;
 }
 
 function getPeriodRange(periodKey) {
@@ -658,9 +658,18 @@ function applyTheme() {
 function renderSummary() {
   document.getElementById('total-balance').textContent = formatMoney(calculateTotalBalance());
   const { income, expense } = calculatePeriodTotals(chartPeriod);
+  const net = income - expense;
   const { label } = getPeriodRange(chartPeriod);
   document.getElementById('period-income').textContent = '+' + formatMoney(income);
   document.getElementById('period-expense').textContent = '-' + formatMoney(expense);
+
+  const netEl = document.getElementById('period-net');
+  if (netEl) {
+    const sign = net > 0 ? '+' : net < 0 ? '-' : '';
+    netEl.textContent = sign + formatMoney(Math.abs(net));
+    netEl.style.color = net > 0 ? '#10b981' : net < 0 ? '#ef4444' : '';
+  }
+
   document.querySelectorAll('.period-label').forEach(el => el.textContent = label);
 }
 
