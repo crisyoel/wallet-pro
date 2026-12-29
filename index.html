@@ -160,32 +160,32 @@
           </div>
         </div>
 
-        <div style="display:grid; grid-template-columns:1fr 92px; gap:12px; align-items:center; margin-bottom:14px;">
-          <div style="display:grid; gap:6px;">
-            <div style="display:flex; justify-content:space-between; font-size:13px;">
-              <span style="color:var(--text-secondary);">Ingresos</span>
-              <strong id="net-card-income" style="color:#10b981;">+$0.00</strong>
+        <div class="net-summary-grid">
+          <div class="net-metrics-col">
+            <div class="net-metric-row">
+              <span>Ingresos</span>
+              <strong id="net-card-income" class="net-val-income">+$0.00</strong>
             </div>
-            <div style="display:flex; justify-content:space-between; font-size:13px;">
-              <span style="color:var(--text-secondary);">Gastos</span>
-              <strong id="net-card-expense" style="color:#ef4444;">-$0.00</strong>
+            <div class="net-metric-row">
+              <span>Gastos</span>
+              <strong id="net-card-expense" class="net-val-expense">-$0.00</strong>
             </div>
-            <div style="display:flex; justify-content:space-between; font-size:14px; padding-top:6px; border-top:1px solid var(--border, rgba(148,163,184,0.25));">
-              <span style="font-weight:700;">Ganancia Neta</span>
-              <strong id="net-card-total">$0.00</strong>
+            <div class="net-metric-row total">
+              <span>Ganancia Neta</span>
+              <strong id="net-card-total" class="net-val-neutral">$0.00</strong>
             </div>
           </div>
 
-          <div style="position:relative; width:92px; height:92px;">
+          <div class="net-donut-wrap">
             <canvas id="netMarginDonut"></canvas>
-            <div id="net-margin-pct" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; pointer-events:none;">0%</div>
+            <div id="net-margin-pct" class="net-donut-pct">0%</div>
           </div>
         </div>
 
-        <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:11px; margin-bottom:8px; color:var(--text-secondary);">
-          <span><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981; margin-right:4px;"></span>Ingresos</span>
-          <span><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#ef4444; margin-right:4px;"></span>Gastos</span>
-          <span><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#f59e0b; margin-right:4px;"></span>Ganancia Neta</span>
+        <div class="net-legend-row">
+          <span class="net-legend-item"><i class="net-dot income"></i>Ingresos</span>
+          <span class="net-legend-item"><i class="net-dot expense"></i>Gastos</span>
+          <span class="net-legend-item"><i class="net-dot net"></i>Ganancia Neta</span>
         </div>
 
         <div class="chart-box">
