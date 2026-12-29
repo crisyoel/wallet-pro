@@ -686,7 +686,8 @@ function renderNetPerformanceCard() {
   if (netEl) {
     const sign = net > 0 ? '+' : net < 0 ? '-' : '';
     netEl.textContent = sign + formatMoney(Math.abs(net));
-    netEl.style.color = net > 0 ? '#10b981' : net < 0 ? '#ef4444' : 'var(--text-primary)';
+    netEl.classList.remove('net-val-positive', 'net-val-negative', 'net-val-neutral');
+    netEl.classList.add(net > 0 ? 'net-val-positive' : net < 0 ? 'net-val-negative' : 'net-val-neutral');
   }
   if (pctEl) pctEl.textContent = `${marginPct}%`;
 
