@@ -918,7 +918,7 @@ body {
 
 .net-val-income { color: var(--green); }
 .net-val-expense { color: var(--red); }
-.net-val-positive { color: #f59e0b; }
+.net-val-positive { color: var(--green); }
 .net-val-negative { color: var(--red); }
 .net-val-neutral { color: var(--text-primary); }
 
@@ -964,3 +964,14 @@ body {
 .net-dot.income { background: var(--green); }
 .net-dot.expense { background: var(--red); }
 .net-dot.net { background: #f59e0b; }
+
+/* TRANSFERENCIAS ENTRE CARTERAS */
+.header-actions-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.tx-val.transfer {
+  color: var(--accent);
+}
