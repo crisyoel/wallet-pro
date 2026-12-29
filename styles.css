@@ -868,3 +868,99 @@ body {
   color: var(--text-secondary);
   font-size: 0.82rem;
 }
+/* BALANCE NETO Y RENDIMIENTO */
+.net-tf-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 5px 7px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.net-tf-btn.active {
+  background: var(--bg-surface);
+  color: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.net-summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 92px;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.net-metrics-col {
+  display: grid;
+  gap: 6px;
+}
+
+.net-metric-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.net-metric-row.total {
+  font-size: 0.88rem;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.net-val-income { color: var(--green); }
+.net-val-expense { color: var(--red); }
+.net-val-positive { color: var(--green); }
+.net-val-negative { color: var(--red); }
+.net-val-neutral { color: var(--text-primary); }
+
+.net-donut-wrap {
+  position: relative;
+  width: 92px;
+  height: 92px;
+}
+
+.net-donut-pct {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.76rem;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.net-legend-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.7rem;
+  margin-bottom: 8px;
+  color: var(--text-secondary);
+}
+
+.net-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.net-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.net-dot.income { background: var(--green); }
+.net-dot.expense { background: var(--red); }
+.net-dot.net { background: #f59e0b; }
