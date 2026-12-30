@@ -11,9 +11,9 @@
   --green: #10b981;
   --green-badge: #059669;
   --green-soft: rgba(16, 185, 129, 0.24);
+  --yellow: #f59e0b;
   --red: #ef4444;
   --red-badge: #dc2626;
-  --orange: #f59e0b;
   --red-soft: rgba(239, 68, 68, 0.24);
   --radius-lg: 20px;
   --radius-md: 14px;
@@ -919,7 +919,7 @@ body {
 
 .net-val-income { color: var(--green); }
 .net-val-expense { color: var(--red); }
-.net-val-positive { color: var(--orange); }
+.net-val-positive { color: var(--yellow); }
 .net-val-negative { color: var(--red); }
 .net-val-neutral { color: var(--text-primary); }
 
@@ -964,7 +964,7 @@ body {
 
 .net-dot.income { background: var(--green); }
 .net-dot.expense { background: var(--red); }
-.net-dot.net { background: var(--orange); }
+.net-dot.net { background: var(--yellow); }
 
 /* TRANSFERENCIAS ENTRE CARTERAS */
 .header-actions-row {
