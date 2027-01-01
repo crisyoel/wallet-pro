@@ -12,12 +12,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Supabase JS v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <div class="app-shell">
+    <!-- HEADER HERO -->
     <header class="hero-header">
       <div class="hero-top">
         <div class="balance-block">
@@ -35,6 +39,7 @@
         </div>
       </div>
 
+      <!-- MÉTRICAS DEL PERIODO (CONTRASTE PAREJO INDEPENDIENTE DEL COLOR HERO) -->
       <div class="kpi-grid">
         <div class="kpi-card income-card">
           <div class="kpi-icon-wrap income">
@@ -57,6 +62,7 @@
       </div>
     </header>
 
+    <!-- NAVEGACIÓN SEGMENTADA -->
     <nav class="segmented-nav">
       <button class="seg-btn active" data-tab="tab-dashboard">
         <i data-lucide="layout-dashboard" class="icon-xs"></i>
@@ -76,7 +82,9 @@
       </button>
     </nav>
 
+    <!-- VISTA 1: RESUMEN -->
     <main id="tab-dashboard" class="view-pane active">
+      <!-- TARJETA 1: EVOLUCIÓN DE BALANCE (7D, 30D, 1A, TODO) -->
       <section class="surface-card">
         <div class="section-head">
           <div>
@@ -95,29 +103,20 @@
         </div>
       </section>
 
+      <!-- TARJETA 2: MOVIMIENTOS RECIENTES -->
       <section class="surface-card">
         <div class="section-head">
           <h2>Movimientos</h2>
-          <div class="header-actions-row">
-            <div class="pill-group" id="tx-tf-group">
-              <button class="tx-tf-btn" data-period="7d">7D</button>
-              <button class="tx-tf-btn" data-period="30d">30D</button>
-              <button class="tx-tf-btn" data-period="1y">1A</button>
-              <button class="tx-tf-btn active" data-period="all">TODO</button>
-            </div>
-            <div class="select-wrap">
-              <select id="filter-wallet" class="modern-select">
-                <option value="all">Todas las carteras</option>
-              </select>
-            </div>
+          <div class="select-wrap">
+            <select id="filter-wallet" class="modern-select">
+              <option value="all">Todas las carteras</option>
+            </select>
           </div>
         </div>
         <ul id="transactions-list" class="tx-feed"></ul>
-        <button type="button" id="btn-toggle-more-tx" class="btn-secondary full-width hidden" style="margin-top:10px;">
-          Ver más
-        </button>
       </section>
 
+      <!-- TARJETA 3: ACUMULADO POR CATEGORÍAS -->
       <section class="surface-card">
         <div class="section-head">
           <div>
@@ -146,6 +145,7 @@
         <div id="category-breakdown-list" class="cat-breakdown-list"></div>
       </section>
 
+      <!-- TARJETA 4: BALANCE NETO Y RENDIMIENTO (AL FINAL) -->
       <section class="surface-card" id="net-performance-card">
         <div class="section-head">
           <div>
@@ -194,6 +194,7 @@
       </section>
     </main>
 
+    <!-- VISTA 2: CARTERAS -->
     <main id="tab-wallets" class="view-pane">
       <section class="surface-card">
         <div class="section-head">
@@ -201,21 +202,16 @@
             <h2>Mis Carteras</h2>
             <p class="section-sub">Toca una tarjeta para editar</p>
           </div>
-          <div class="header-actions-row">
-            <button id="btn-open-transfer" class="btn-soft">
-              <i data-lucide="arrow-left-right" class="icon-xs"></i>
-              <span>Transferir</span>
-            </button>
-            <button id="btn-new-wallet" class="btn-soft">
-              <i data-lucide="plus" class="icon-xs"></i>
-              <span>Nueva</span>
-            </button>
-          </div>
+          <button id="btn-new-wallet" class="btn-soft">
+            <i data-lucide="plus" class="icon-xs"></i>
+            <span>Nueva</span>
+          </button>
         </div>
         <div id="wallets-grid" class="wallets-grid"></div>
       </section>
     </main>
 
+    <!-- VISTA 3: CATEGORÍAS -->
     <main id="tab-categories" class="view-pane">
       <section class="surface-card">
         <div class="section-head">
@@ -242,7 +238,9 @@
       </section>
     </main>
 
+    <!-- VISTA 4: METAS Y PRESUPUESTOS (NUEVA) -->
     <main id="tab-goals" class="view-pane">
+      <!-- SUB-BLOQUE PRESUPUESTOS -->
       <section class="surface-card">
         <div class="section-head">
           <div>
@@ -257,6 +255,7 @@
         <div id="budgets-list" class="goals-stack"></div>
       </section>
 
+      <!-- SUB-BLOQUE METAS DE AHORRO -->
       <section class="surface-card">
         <div class="section-head">
           <div>
@@ -272,14 +271,15 @@
       </section>
     </main>
 
-    <footer class="app-footer">Powered by Gemini AI</footer>
-
+    <!-- BOTÓN FLOTANTE PRINCIPAL -->
     <button id="fab-add-tx" class="fab-btn" aria-label="Nuevo movimiento">
       <i data-lucide="plus" class="icon-md"></i>
     </button>
   </div>
 
-  <!-- MODAL 1: MOVIMIENTO -->
+  <!-- ==========================================
+       MODAL 1: CREAR / EDITAR MOVIMIENTO
+       ========================================== -->
   <div id="modal-tx" class="sheet-backdrop hidden">
     <div class="sheet-modal">
       <div class="sheet-handle"></div>
@@ -305,7 +305,7 @@
 
         <div class="amount-input-box">
           <span class="currency-prefix">$</span>
-          <input type="text" id="tx-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" required>
+          <input type="number" id="tx-amount" step="0.01" min="0.01" placeholder="0.00" required>
         </div>
 
         <div class="grid-2">
@@ -334,62 +334,15 @@
           <button type="button" id="btn-delete-tx" class="btn-danger hidden">
             <i data-lucide="trash-2" class="icon-xs"></i> Eliminar
           </button>
-          <button type="button" id="btn-tx-to-transfer" class="btn-secondary">
-            <i data-lucide="arrow-left-right" class="icon-xs"></i> Transferir
-          </button>
           <button type="submit" class="btn-primary flex-1">Guardar Movimiento</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- MODAL 2: TRANSFERENCIA -->
-  <div id="modal-transfer" class="sheet-backdrop hidden">
-    <div class="sheet-modal">
-      <div class="sheet-handle"></div>
-      <div class="sheet-header">
-        <h3>Transferir entre Carteras</h3>
-        <button class="icon-close" data-close="modal-transfer">
-          <i data-lucide="x" class="icon-sm"></i>
-        </button>
-      </div>
-
-      <form id="form-transfer">
-        <div class="amount-input-box">
-          <span class="currency-prefix">$</span>
-          <input type="text" id="tf-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" required>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="tf-from-wallet">Desde</label>
-            <select id="tf-from-wallet" required></select>
-          </div>
-          <div class="field">
-            <label for="tf-to-wallet">Hacia</label>
-            <select id="tf-to-wallet" required></select>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="tf-date">Fecha</label>
-            <input type="date" id="tf-date" required>
-          </div>
-          <div class="field">
-            <label for="tf-note">Nota</label>
-            <input type="text" id="tf-note" placeholder="Opcional...">
-          </div>
-        </div>
-
-        <div class="modal-footer-actions">
-          <button type="submit" class="btn-primary flex-1">Confirmar Transferencia</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL 3: CARTERA -->
+  <!-- ==========================================
+       MODAL 2: CREAR / EDITAR CARTERA
+       ========================================== -->
   <div id="modal-wallet" class="sheet-backdrop hidden">
     <div class="sheet-modal">
       <div class="sheet-handle"></div>
@@ -402,6 +355,7 @@
 
       <form id="form-wallet">
         <input type="hidden" id="wallet-id">
+
         <div class="grid-2">
           <div class="field">
             <label for="wallet-name">Nombre de cartera</label>
@@ -409,7 +363,7 @@
           </div>
           <div class="field">
             <label for="wallet-balance">Saldo Inicial ($)</label>
-            <input type="text" id="wallet-balance" inputmode="decimal" value="0.00" required>
+            <input type="number" id="wallet-balance" step="0.01" value="0.00" required>
           </div>
         </div>
 
@@ -446,7 +400,9 @@
     </div>
   </div>
 
-  <!-- MODAL 4: CATEGORÍA -->
+  <!-- ==========================================
+       MODAL 3: CREAR / EDITAR CATEGORÍA
+       ========================================== -->
   <div id="modal-category" class="sheet-backdrop hidden">
     <div class="sheet-modal">
       <div class="sheet-handle"></div>
@@ -459,6 +415,7 @@
 
       <form id="form-category">
         <input type="hidden" id="cat-id">
+
         <div class="grid-2">
           <div class="field">
             <label for="cat-name">Nombre</label>
@@ -494,7 +451,9 @@
     </div>
   </div>
 
-  <!-- MODAL 5: META -->
+  <!-- ==========================================
+       MODAL 4: CREAR / EDITAR META DE AHORRO
+       ========================================== -->
   <div id="modal-goal" class="sheet-backdrop hidden">
     <div class="sheet-modal">
       <div class="sheet-handle"></div>
@@ -507,6 +466,7 @@
 
       <form id="form-goal">
         <input type="hidden" id="goal-id">
+
         <div class="field">
           <label for="goal-name">Nombre de la meta</label>
           <input type="text" id="goal-name" placeholder="Ej. Fondo emergencia, Moto nueva" required>
@@ -515,18 +475,18 @@
         <div class="grid-2">
           <div class="field">
             <label for="goal-saved">Ahorrado actual ($)</label>
-            <input type="text" id="goal-saved" inputmode="decimal" value="0.00" required>
+            <input type="number" id="goal-saved" step="0.01" min="0" value="0.00" required>
           </div>
           <div class="field">
             <label for="goal-target">Monto objetivo ($)</label>
-            <input type="text" id="goal-target" inputmode="decimal" placeholder="1000.00" required>
+            <input type="number" id="goal-target" step="0.01" min="0.01" placeholder="1000.00" required>
           </div>
         </div>
 
         <div class="grid-2">
           <div class="field">
             <label for="goal-quick-add">Abono rápido (+$)</label>
-            <input type="text" id="goal-quick-add" inputmode="decimal" placeholder="0.00">
+            <input type="number" id="goal-quick-add" step="0.01" min="0" placeholder="0.00">
           </div>
           <div class="field">
             <label for="goal-color">Color</label>
@@ -544,7 +504,9 @@
     </div>
   </div>
 
-  <!-- MODAL 6: PRESUPUESTO -->
+  <!-- ==========================================
+       MODAL 5: CREAR / EDITAR PRESUPUESTO
+       ========================================== -->
   <div id="modal-budget" class="sheet-backdrop hidden">
     <div class="sheet-modal">
       <div class="sheet-handle"></div>
@@ -557,6 +519,7 @@
 
       <form id="form-budget">
         <input type="hidden" id="budget-id">
+
         <div class="field">
           <label for="budget-category">Categoría de gasto</label>
           <select id="budget-category" required></select>
@@ -564,7 +527,7 @@
 
         <div class="field">
           <label for="budget-limit">Límite mensual ($)</label>
-          <input type="text" id="budget-limit" inputmode="decimal" placeholder="250.00" required>
+          <input type="number" id="budget-limit" step="0.01" min="1" placeholder="250.00" required>
         </div>
 
         <div class="modal-footer-actions">
@@ -577,7 +540,9 @@
     </div>
   </div>
 
-  <!-- MODAL 7: CONFIGURACIÓN -->
+  <!-- ==========================================
+       MODAL 6: CONFIGURACIÓN, CUENTA SUPABASE Y PWA
+       ========================================== -->
   <div id="modal-config" class="sheet-backdrop hidden">
     <div class="sheet-modal">
       <div class="sheet-handle"></div>
@@ -588,12 +553,14 @@
         </button>
       </div>
 
+      <!-- INSTALACIÓN PWA -->
       <div id="install-pwa-box" class="config-block hidden">
         <button type="button" id="btn-install-pwa" class="btn-primary full-width">
           <i data-lucide="download" class="icon-xs"></i> Instalar Aplicación en Dispositivo
         </button>
       </div>
 
+      <!-- APARIENCIA -->
       <div class="config-block">
         <span class="config-title">Tema de color</span>
         <div class="swatches-row">
@@ -609,11 +576,9 @@
           <span>Modo Oscuro</span>
           <input type="checkbox" id="toggle-dark-mode">
         </label>
-        <button type="button" id="btn-theme-auto" class="btn-secondary full-width" style="margin-top:8px;">
-          Seguir modo del sistema (Auto)
-        </button>
       </div>
 
+      <!-- INICIO DE SESIÓN SUPABASE -->
       <div class="config-block">
         <span class="config-title">Cuenta y Sincronización Supabase</span>
         <p class="config-desc">Inicia sesión con tu correo y contraseña para sincronizar tus datos en la nube.</p>
@@ -657,7 +622,9 @@
     </div>
   </div>
 
+  <!-- NOTIFICACIÓN FLOTANTE (TOAST) -->
   <div id="toast" class="toast hidden"></div>
+
   <script src="app.js"></script>
 </body>
 </html>
