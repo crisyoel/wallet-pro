@@ -460,7 +460,7 @@ function renderTrendChart() {
         y: {
           ticks: { color: mutedColor, maxTicksLimit: 5, font: { size: 10 } },
           grid: { color: gridColor, drawTicks: false },
-          border: { display: false }
+          border: { display: false, dash: [5, 5] }
         }
       }
     }
@@ -818,9 +818,9 @@ function renderNetPerformanceCard() {
           border: { display: false }
         },
         y: {
-          ticks: { color: mutedColor, maxTicksLimit: 4, font: { size: 10 } },
+          ticks: { color: mutedColor, maxTicksLimit: 5, font: { size: 10 } },
           grid: { color: gridColor, drawTicks: false },
-          border: { display: false }
+          border: { display: false, dash: [5, 5] }
         }
       }
     }
