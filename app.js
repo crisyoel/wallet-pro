@@ -28,15 +28,13 @@ let deferredInstallPrompt = null;
 let chartPeriod = '7d';        // '7d' | '30d' | '1y' | 'all'
 let netPeriod = '7d';          // '7d' | '30d' | '1y' | 'all'
 let catPeriod = '30d';         // '7d' | '30d' | '1y' | 'all'
-let txPeriod = 'all';          // '7d' | '30d' | '1y' | 'all'
 let catFlowFilter = 'expense'; // 'expense' | 'income'
-let showAllTransactions = false;
 
 const defaultState = {
   wallets: [
     { id: 'w-cash', name: 'Efectivo', type: 'Efectivo', initialBalance: 150.00, color: '#059669', icon: 'banknote' },
     { id: 'w-bank', name: 'Banco', type: 'Banco', initialBalance: 850.00, color: '#2563eb', icon: 'landmark' },
-    { id: 'w-yappy', name: 'Yappy / Digital', type: 'Digital', initialBalance: 120.00, color: '#7c3aed', icon: 'smartphone' },
+    { id: 'w-yape', name: 'Yape / Digital', type: 'Digital', initialBalance: 120.00, color: '#7c3aed', icon: 'smartphone' },
     { id: 'w-crypto', name: 'Criptomonedas', type: 'Cripto', initialBalance: 300.00, color: '#ea580c', icon: 'bitcoin' }
   ],
   categories: [
@@ -133,13 +131,6 @@ function getPeriodRange(periodKey) {
   return { startStr: getDaysAgoStr(6), endStr, label: '7D', daysCount: 7 };
 }
 
-function parseDecimalInput(raw) {
-  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
-  const cleaned = String(raw || '').trim().replace(/\s+/g, '').replace(',', '.');
-  const parsed = parseFloat(cleaned);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
 function formatMoney(amount) {
   const num = Number(amount) || 0;
   return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -151,7 +142,6 @@ function generateId(prefix) {
 
 function showToast(msg) {
   const toast = document.getElementById('toast');
-  if (!toast) return;
   toast.textContent = msg;
   toast.classList.remove('hidden');
   clearTimeout(toast._timer);
@@ -192,21 +182,11 @@ function saveLocalState(state = appState) {
 function loadConfig() {
   try {
     const raw = localStorage.getItem(CONFIG_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        accent: parsed.accent || '#2563eb',
-        darkMode: Boolean(parsed.darkMode),
-        themeMode: parsed.themeMode || 'auto',
-        supabaseUrl: parsed.supabaseUrl || '',
-        supabaseKey: parsed.supabaseKey || ''
-      };
-    }
+    if (raw) return JSON.parse(raw);
   } catch (e) {}
   return {
     accent: '#2563eb',
     darkMode: false,
-    themeMode: 'auto',
     supabaseUrl: '',
     supabaseKey: ''
   };
@@ -222,21 +202,19 @@ function updateSyncBadge() {
   const loggedBox = document.getElementById('auth-logged-in');
   const userEmailEl = document.getElementById('auth-user-email');
 
-  if (!badge || !text) return;
-
   if (supabaseClient && currentUser) {
     badge.className = 'status-pill cloud';
     text.textContent = 'Nube Activa';
-    if (loggedBox) loggedBox.classList.remove('hidden');
-    if (userEmailEl) userEmailEl.textContent = currentUser.email || 'Sesión iniciada';
+    loggedBox.classList.remove('hidden');
+    userEmailEl.textContent = currentUser.email || 'Sesión iniciada';
   } else if (supabaseClient) {
     badge.className = 'status-pill local';
     text.textContent = 'Sin Sesión';
-    if (loggedBox) loggedBox.classList.add('hidden');
+    loggedBox.classList.add('hidden');
   } else {
     badge.className = 'status-pill local';
     text.textContent = 'Local';
-    if (loggedBox) loggedBox.classList.add('hidden');
+    loggedBox.classList.add('hidden');
   }
 }
 
@@ -397,9 +375,7 @@ function calculateCategoryMonthlyExpense(categoryId) {
 // GRÁFICO DE TENDENCIA
 // ==========================================
 function renderTrendChart() {
-  const canvas = document.getElementById('trendChart');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
+  const ctx = document.getElementById('trendChart').getContext('2d');
   const { startStr, daysCount } = getPeriodRange(chartPeriod);
 
   const labels = [];
@@ -483,7 +459,7 @@ function renderTrendChart() {
         },
         y: {
           ticks: { color: mutedColor, maxTicksLimit: 5, font: { size: 10 } },
-          grid: { color: gridColor, drawTicks: false, borderDash: [5, 5] },
+          grid: { color: gridColor, drawTicks: false },
           border: { display: false }
         }
       }
@@ -497,9 +473,8 @@ function renderTrendChart() {
 function renderCategoryBreakdown() {
   const container = document.getElementById('category-breakdown-list');
   const totalEl = document.getElementById('cat-breakdown-total');
-  if (!container || !totalEl) return;
-
   const { startStr, endStr } = getPeriodRange(catPeriod);
+
   const catsOfFlow = appState.categories.filter(c => c.type === catFlowFilter);
 
   const stats = catsOfFlow.map(cat => {
@@ -565,7 +540,6 @@ function renderCategoryBreakdown() {
 // ==========================================
 function renderBudgets() {
   const list = document.getElementById('budgets-list');
-  if (!list) return;
   list.innerHTML = '';
 
   if (!appState.budgets || appState.budgets.length === 0) {
@@ -610,7 +584,6 @@ function renderBudgets() {
 
 function renderGoals() {
   const list = document.getElementById('goals-list');
-  if (!list) return;
   list.innerHTML = '';
 
   if (!appState.goals || appState.goals.length === 0) {
@@ -656,8 +629,6 @@ function renderGoals() {
 function buildIconPicker(containerId, hiddenInputId, iconsList, selectedIcon) {
   const container = document.getElementById(containerId);
   const hiddenInput = document.getElementById(hiddenInputId);
-  if (!container || !hiddenInput) return;
-
   hiddenInput.value = selectedIcon;
   container.innerHTML = '';
 
@@ -677,13 +648,9 @@ function buildIconPicker(containerId, hiddenInputId, iconsList, selectedIcon) {
 }
 
 // ==========================================
-// RENDERIZADO PRINCIPAL Y TEMA
+// RENDERIZADO PRINCIPAL
 // ==========================================
 function applyTheme() {
-  if (appConfig.themeMode !== 'manual' && window.matchMedia) {
-    appConfig.darkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  }
-
   document.documentElement.style.setProperty('--accent', appConfig.accent);
   document.documentElement.style.setProperty('--accent-light', appConfig.accent + '20');
   document.body.classList.toggle('dark-mode', Boolean(appConfig.darkMode));
@@ -691,30 +658,19 @@ function applyTheme() {
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) metaTheme.setAttribute('content', appConfig.accent);
 
-  const picker = document.getElementById('custom-accent-picker');
-  const toggleDark = document.getElementById('toggle-dark-mode');
-  const sbUrl = document.getElementById('sb-url');
-  const sbKey = document.getElementById('sb-key');
-
-  if (picker) picker.value = appConfig.accent;
-  if (toggleDark) toggleDark.checked = Boolean(appConfig.darkMode);
-  if (sbUrl) sbUrl.value = appConfig.supabaseUrl || '';
-  if (sbKey) sbKey.value = appConfig.supabaseKey || '';
+  document.getElementById('custom-accent-picker').value = appConfig.accent;
+  document.getElementById('toggle-dark-mode').checked = Boolean(appConfig.darkMode);
+  document.getElementById('sb-url').value = appConfig.supabaseUrl || '';
+  document.getElementById('sb-key').value = appConfig.supabaseKey || '';
 }
 
 function renderSummary() {
-  const totalEl = document.getElementById('total-balance');
-  const incEl = document.getElementById('period-income');
-  const expEl = document.getElementById('period-expense');
-  if (totalEl) totalEl.textContent = formatMoney(calculateTotalBalance());
-
+  document.getElementById('total-balance').textContent = formatMoney(calculateTotalBalance());
   const { income, expense } = calculatePeriodTotals(chartPeriod);
   const { label } = getPeriodRange(chartPeriod);
-  if (incEl) incEl.textContent = '+' + formatMoney(income);
-  if (expEl) expEl.textContent = '-' + formatMoney(expense);
-  document.querySelectorAll('.period-label').forEach(el => {
-    el.textContent = label;
-  });
+  document.getElementById('period-income').textContent = '+' + formatMoney(income);
+  document.getElementById('period-expense').textContent = '-' + formatMoney(expense);
+  document.querySelectorAll('.period-label').forEach(el => el.textContent = label);
 }
 
 function renderNetPerformanceCard() {
@@ -863,7 +819,7 @@ function renderNetPerformanceCard() {
         },
         y: {
           ticks: { color: mutedColor, maxTicksLimit: 4, font: { size: 10 } },
-          grid: { color: gridColor, drawTicks: false, borderDash: [5, 5] },
+          grid: { color: gridColor, drawTicks: false },
           border: { display: false }
         }
       }
@@ -874,8 +830,6 @@ function renderNetPerformanceCard() {
 function renderWallets() {
   const grid = document.getElementById('wallets-grid');
   const filterSelect = document.getElementById('filter-wallet');
-  if (!grid || !filterSelect) return;
-
   const currentFilter = filterSelect.value;
 
   grid.innerHTML = '';
@@ -916,8 +870,6 @@ function renderWallets() {
 function renderCategories() {
   const expList = document.getElementById('expense-cats-list');
   const incList = document.getElementById('income-cats-list');
-  if (!expList || !incList) return;
-
   expList.innerHTML = '';
   incList.innerHTML = '';
 
@@ -942,17 +894,11 @@ function renderCategories() {
 
 function renderTransactions() {
   const list = document.getElementById('transactions-list');
-  const toggleBtn = document.getElementById('btn-toggle-more-tx');
   const walletFilter = document.getElementById('filter-wallet').value;
-  if (!list) return;
-
-  const { startStr, endStr } = getPeriodRange(txPeriod);
   list.innerHTML = '';
 
   const filtered = appState.transactions
     .filter(tx => {
-      const inRange = txPeriod === 'all' || (tx.date >= startStr && tx.date <= endStr);
-      if (!inRange) return false;
       if (walletFilter === 'all') return true;
       if (tx.type === 'transfer') return tx.fromWalletId === walletFilter || tx.toWalletId === walletFilter;
       return tx.walletId === walletFilter;
@@ -961,13 +907,10 @@ function renderTransactions() {
 
   if (filtered.length === 0) {
     list.innerHTML = '<li class="empty-box">No hay movimientos registrados en esta vista.</li>';
-    if (toggleBtn) toggleBtn.classList.add('hidden');
     return;
   }
 
-  const visibleItems = showAllTransactions ? filtered : filtered.slice(0, 4);
-
-  visibleItems.forEach(tx => {
+  filtered.forEach(tx => {
     const li = document.createElement('li');
     li.className = 'tx-row';
 
@@ -1014,15 +957,6 @@ function renderTransactions() {
 
     list.appendChild(li);
   });
-
-  if (toggleBtn) {
-    if (filtered.length > 4) {
-      toggleBtn.classList.remove('hidden');
-      toggleBtn.textContent = showAllTransactions ? 'Ver menos' : `Ver más (${filtered.length - 4} más)`;
-    } else {
-      toggleBtn.classList.add('hidden');
-    }
-  }
 }
 
 function renderAll() {
@@ -1244,8 +1178,7 @@ function registerPWA() {
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
-    const installBox = document.getElementById('install-pwa-box');
-    if (installBox) installBox.classList.remove('hidden');
+    document.getElementById('install-pwa-box').classList.remove('hidden');
   });
 }
 
@@ -1257,17 +1190,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   applyTheme();
   renderAll();
   await initSupabaseClient();
-
-  if (window.matchMedia) {
-    const colorSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    colorSchemeQuery.addEventListener('change', () => {
-      if (appConfig.themeMode !== 'manual') {
-        applyTheme();
-        renderTrendChart();
-        renderNetPerformanceCard();
-      }
-    });
-  }
 
   document.querySelectorAll('.seg-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1287,26 +1209,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       renderTrendChart();
     });
   });
-
-  document.querySelectorAll('.tx-tf-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tx-tf-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      txPeriod = btn.dataset.period;
-      showAllTransactions = false;
-      renderTransactions();
-      refreshIcons();
-    });
-  });
-
-  const toggleMoreBtn = document.getElementById('btn-toggle-more-tx');
-  if (toggleMoreBtn) {
-    toggleMoreBtn.addEventListener('click', () => {
-      showAllTransactions = !showAllTransactions;
-      renderTransactions();
-      refreshIcons();
-    });
-  }
 
   document.querySelectorAll('.net-tf-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1338,87 +1240,72 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  document.getElementById('filter-wallet').addEventListener('change', () => {
-    showAllTransactions = false;
-    renderTransactions();
-    refreshIcons();
-  });
+  document.getElementById('filter-wallet').addEventListener('change', renderTransactions);
 
   document.getElementById('fab-add-tx').addEventListener('click', () => openTxModal(null));
   document.getElementById('btn-new-wallet').addEventListener('click', () => openWalletModal(null));
+  document.getElementById('btn-open-transfer').addEventListener('click', () => openTransferModal(null));
+  document.getElementById('btn-tx-to-transfer').addEventListener('click', () => {
+    const currentWalletId = document.getElementById('tx-wallet').value;
+    document.getElementById('modal-tx').classList.add('hidden');
+    openTransferModal(null, currentWalletId);
+  });
 
-  const openTransferBtn = document.getElementById('btn-open-transfer');
-  if (openTransferBtn) {
-    openTransferBtn.addEventListener('click', () => openTransferModal(null));
-  }
+  document.getElementById('form-transfer').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fromWalletId = document.getElementById('tf-from-wallet').value;
+    const toWalletId = document.getElementById('tf-to-wallet').value;
+    const amount = parseFloat(document.getElementById('tf-amount').value);
+    const date = document.getElementById('tf-date').value;
+    const note = document.getElementById('tf-note').value.trim();
 
-  const txToTransferBtn = document.getElementById('btn-tx-to-transfer');
-  if (txToTransferBtn) {
-    txToTransferBtn.addEventListener('click', () => {
-      const currentWalletId = document.getElementById('tx-wallet').value;
-      document.getElementById('modal-tx').classList.add('hidden');
-      openTransferModal(null, currentWalletId);
+    if (!fromWalletId || !toWalletId || fromWalletId === toWalletId) {
+      showToast('Elige dos carteras distintas');
+      return;
+    }
+    if (!amount || amount <= 0) {
+      showToast('Ingresa un monto válido');
+      return;
+    }
+
+    const editId = e.currentTarget.dataset.editId || '';
+    const txData = {
+      id: editId || generateId('tf'),
+      type: 'transfer',
+      amount,
+      walletId: fromWalletId,
+      fromWalletId,
+      toWalletId,
+      categoryId: null,
+      date,
+      note
+    };
+
+    if (editId) {
+      const idx = appState.transactions.findIndex(t => t.id === editId);
+      if (idx !== -1) appState.transactions[idx] = txData;
+      showToast('Transferencia actualizada');
+    } else {
+      appState.transactions.unshift(txData);
+      showToast('Transferencia realizada');
+    }
+
+    saveLocalState();
+    renderAll();
+    document.getElementById('modal-transfer').classList.add('hidden');
+
+    await pushToSupabase('transactions', {
+      id: txData.id,
+      type: txData.type,
+      amount: txData.amount,
+      date: txData.date,
+      wallet_id: txData.fromWalletId,
+      from_wallet_id: txData.fromWalletId,
+      to_wallet_id: txData.toWalletId,
+      category_id: null,
+      note: txData.note
     });
-  }
-
-  const formTransfer = document.getElementById('form-transfer');
-  if (formTransfer) {
-    formTransfer.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const fromWalletId = document.getElementById('tf-from-wallet').value;
-      const toWalletId = document.getElementById('tf-to-wallet').value;
-      const amount = parseDecimalInput(document.getElementById('tf-amount').value);
-      const date = document.getElementById('tf-date').value;
-      const note = document.getElementById('tf-note').value.trim();
-
-      if (!fromWalletId || !toWalletId || fromWalletId === toWalletId) {
-        showToast('Elige dos carteras distintas');
-        return;
-      }
-      if (!amount || amount <= 0) {
-        showToast('Ingresa un monto válido');
-        return;
-      }
-
-      const editId = e.currentTarget.dataset.editId || '';
-      const txData = {
-        id: editId || generateId('tf'),
-        type: 'transfer',
-        amount,
-        walletId: fromWalletId,
-        fromWalletId,
-        toWalletId,
-        categoryId: null,
-        date,
-        note
-      };
-
-      if (editId) {
-        const idx = appState.transactions.findIndex(t => t.id === editId);
-        if (idx !== -1) appState.transactions[idx] = txData;
-        showToast('Transferencia actualizada');
-      } else {
-        appState.transactions.unshift(txData);
-        showToast('Transferencia realizada');
-      }
-
-      saveLocalState();
-      renderAll();
-      document.getElementById('modal-transfer').classList.add('hidden');
-
-      await pushToSupabase('transactions', {
-        id: txData.id,
-        type: txData.type,
-        amount: txData.amount,
-        date: txData.date,
-        wallet_id: txData.fromWalletId,
-        from_wallet_id: txData.fromWalletId,
-        to_wallet_id: txData.toWalletId,
-        category_id: null,
-        note: txData.note
-      });
-    });
-  }
+  });
 
   document.getElementById('btn-new-cat').addEventListener('click', () => openCategoryModal(null));
   document.getElementById('btn-new-goal').addEventListener('click', () => openGoalModal(null));
@@ -1446,17 +1333,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('form-tx').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const amount = parseDecimalInput(document.getElementById('tx-amount').value);
-    if (!amount || amount <= 0) {
-      showToast('Ingresa un monto válido');
-      return;
-    }
-
     const existingId = document.getElementById('tx-id').value;
     const txData = {
       id: existingId || generateId('tx'),
       type: document.getElementById('tx-type').value,
-      amount,
+      amount: parseFloat(document.getElementById('tx-amount').value),
       date: document.getElementById('tx-date').value,
       walletId: document.getElementById('tx-wallet').value,
       categoryId: document.getElementById('tx-category').value,
@@ -1504,7 +1385,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const walletData = {
       id: existingId || generateId('w'),
       name: document.getElementById('wallet-name').value.trim(),
-      initialBalance: parseDecimalInput(document.getElementById('wallet-balance').value),
+      initialBalance: parseFloat(document.getElementById('wallet-balance').value) || 0,
       type: document.getElementById('wallet-type').value,
       color: document.getElementById('wallet-color').value,
       icon: document.getElementById('wallet-icon').value || 'wallet'
@@ -1585,20 +1466,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('form-goal').addEventListener('submit', async (e) => {
     e.preventDefault();
     const existingId = document.getElementById('goal-id').value;
-    const baseSaved = parseDecimalInput(document.getElementById('goal-saved').value);
-    const quickAdd = parseDecimalInput(document.getElementById('goal-quick-add').value);
-    const target = parseDecimalInput(document.getElementById('goal-target').value);
-
-    if (!target || target <= 0) {
-      showToast('Ingresa un objetivo válido');
-      return;
-    }
+    const baseSaved = parseFloat(document.getElementById('goal-saved').value) || 0;
+    const quickAdd = parseFloat(document.getElementById('goal-quick-add').value) || 0;
 
     const goalData = {
       id: existingId || generateId('g'),
       name: document.getElementById('goal-name').value.trim(),
       saved: baseSaved + quickAdd,
-      target,
+      target: parseFloat(document.getElementById('goal-target').value),
       color: document.getElementById('goal-color').value || '#10b981'
     };
 
@@ -1632,17 +1507,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('form-budget').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const monthlyLimit = parseDecimalInput(document.getElementById('budget-limit').value);
-    if (!monthlyLimit || monthlyLimit <= 0) {
-      showToast('Ingresa un límite válido');
-      return;
-    }
-
     const existingId = document.getElementById('budget-id').value;
     const budgetData = {
       id: existingId || generateId('b'),
       categoryId: document.getElementById('budget-category').value,
-      monthlyLimit
+      monthlyLimit: parseFloat(document.getElementById('budget-limit').value)
     };
 
     if (existingId) {
@@ -1684,7 +1553,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       saveConfig();
       applyTheme();
       renderTrendChart();
-      renderNetPerformanceCard();
     });
   });
 
@@ -1693,29 +1561,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     saveConfig();
     applyTheme();
     renderTrendChart();
-    renderNetPerformanceCard();
   });
 
   document.getElementById('toggle-dark-mode').addEventListener('change', (e) => {
-    appConfig.themeMode = 'manual';
     appConfig.darkMode = e.target.checked;
     saveConfig();
     applyTheme();
     renderTrendChart();
-    renderNetPerformanceCard();
   });
-
-  const themeAutoBtn = document.getElementById('btn-theme-auto');
-  if (themeAutoBtn) {
-    themeAutoBtn.addEventListener('click', () => {
-      appConfig.themeMode = 'auto';
-      applyTheme();
-      saveConfig();
-      renderTrendChart();
-      renderNetPerformanceCard();
-      showToast('Tema automático activado');
-    });
-  }
 
   document.getElementById('form-auth').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1799,7 +1652,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     deferredInstallPrompt.prompt();
     await deferredInstallPrompt.userChoice;
     deferredInstallPrompt = null;
-    const installBox = document.getElementById('install-pwa-box');
-    if (installBox) installBox.classList.add('hidden');
+    document.getElementById('install-pwa-box').classList.add('hidden');
   });
 });
