@@ -459,8 +459,8 @@ function renderTrendChart() {
         },
         y: {
           ticks: { color: mutedColor, maxTicksLimit: 5, font: { size: 10 } },
-          grid: { color: gridColor, drawTicks: false },
-          border: { display: false, dash: [5, 5] }
+          grid: { color: gridColor, drawTicks: false, tickBorderDash: [5, 5] },
+          border: { display: false }
         }
       }
     }
@@ -819,8 +819,8 @@ function renderNetPerformanceCard() {
         },
         y: {
           ticks: { color: mutedColor, maxTicksLimit: 5, font: { size: 10 } },
-          grid: { color: gridColor, drawTicks: false },
-          border: { display: false, dash: [5, 5] }
+          grid: { color: gridColor, drawTicks: false, tickBorderDash: [5, 5] },
+          border: { display: false }
         }
       }
     }
