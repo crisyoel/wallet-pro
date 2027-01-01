@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wallet-pro-v4.3.1-cache';
+const CACHE_NAME = 'wallet-pro-v4.3.2-cache';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
