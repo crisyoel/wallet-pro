@@ -202,10 +202,16 @@
             <h2>Mis Carteras</h2>
             <p class="section-sub">Toca una tarjeta para editar</p>
           </div>
-          <button id="btn-new-wallet" class="btn-soft">
-            <i data-lucide="plus" class="icon-xs"></i>
-            <span>Nueva</span>
-          </button>
+          <div class="header-actions-row">
+            <button id="btn-open-transfer" class="btn-soft">
+              <i data-lucide="arrow-left-right" class="icon-xs"></i>
+              <span>Transferir</span>
+            </button>
+            <button id="btn-new-wallet" class="btn-soft">
+              <i data-lucide="plus" class="icon-xs"></i>
+              <span>Nueva</span>
+            </button>
+          </div>
         </div>
         <div id="wallets-grid" class="wallets-grid"></div>
       </section>
@@ -333,6 +339,9 @@
         <div class="modal-footer-actions">
           <button type="button" id="btn-delete-tx" class="btn-danger hidden">
             <i data-lucide="trash-2" class="icon-xs"></i> Eliminar
+          </button>
+          <button type="button" id="btn-tx-to-transfer" class="btn-secondary">
+            <i data-lucide="arrow-left-right" class="icon-xs"></i> Transferir
           </button>
           <button type="submit" class="btn-primary flex-1">Guardar Movimiento</button>
         </div>
@@ -535,6 +544,54 @@
             <i data-lucide="trash-2" class="icon-xs"></i> Eliminar
           </button>
           <button type="submit" class="btn-primary flex-1">Guardar Presupuesto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL TRANSFERENCIA ENTRE CARTERAS
+       ========================================== -->
+  <div id="modal-transfer" class="sheet-backdrop hidden">
+    <div class="sheet-modal">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3>Transferir entre Carteras</h3>
+        <button class="icon-close" data-close="modal-transfer">
+          <i data-lucide="x" class="icon-sm"></i>
+        </button>
+      </div>
+
+      <form id="form-transfer">
+        <div class="amount-input-box">
+          <span class="currency-prefix">$</span>
+          <input type="number" id="tf-amount" step="0.01" min="0.01" placeholder="0.00" required>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="tf-from-wallet">Desde cartera</label>
+            <select id="tf-from-wallet" required></select>
+          </div>
+          <div class="field">
+            <label for="tf-to-wallet">Hacia cartera</label>
+            <select id="tf-to-wallet" required></select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="tf-date">Fecha</label>
+            <input type="date" id="tf-date" required>
+          </div>
+          <div class="field">
+            <label for="tf-note">Nota (opcional)</label>
+            <input type="text" id="tf-note" placeholder="Ej. Pasar a cripto">
+          </div>
+        </div>
+
+        <div class="modal-footer-actions">
+          <button type="submit" class="btn-primary flex-1">Confirmar Transferencia</button>
         </div>
       </form>
     </div>
