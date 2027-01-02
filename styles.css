@@ -989,3 +989,15 @@ body {
 .fab-btn:active, .btn-primary:active, .btn-soft:active, .range-btn:active { transform: scale(0.94); }
 .surface-card, .tx-row { animation: fadeSlide 0.3s ease; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* CATEGORÍAS DENTRO DEL MARCO */
+.cat-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.cat-split > div, .cat-pill-item { min-width: 0; }
+.cat-pill-name { white-space: normal; overflow-wrap: anywhere; }
+.chevron-hint { flex-shrink: 0; }
+
+/* ORDENAR CARTERAS */
+.section-head { flex-wrap: wrap; }
+.header-actions-row { flex-wrap: wrap; }
+.order-bar { display: flex; gap: 8px; margin-top: 10px; }
+.order-bar button { flex: 1; height: 38px; border: 0; border-radius: 10px; background: rgba(255,255,255,0.25); color: #fff; font-size: 1rem; }
