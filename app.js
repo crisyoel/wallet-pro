@@ -18,6 +18,8 @@ const CATEGORY_ICONS = [
 ];
 
 let supabaseClient = null;
+let orderingWallets = false;
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 let currentUser = null;
 let trendChartInstance = null;
 let netComparisonChartInstance = null;
@@ -727,13 +729,16 @@ function buildIconPicker(containerId, hiddenInputId, iconsList, selectedIcon) {
 function applyTheme() {
   document.documentElement.style.setProperty('--accent', appConfig.accent);
   document.documentElement.style.setProperty('--accent-light', appConfig.accent + '20');
-  document.body.classList.toggle('dark-mode', Boolean(appConfig.darkMode));
+  const mode = appConfig.themeMode || 'auto';
+  appConfig.darkMode = mode === 'auto' ? systemDark.matches : mode === 'dark';
+  document.body.classList.toggle('dark-mode', appConfig.darkMode);
+  document.documentElement.style.colorScheme = appConfig.darkMode ? 'dark' : 'light';
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) metaTheme.setAttribute('content', appConfig.accent);
 
   document.getElementById('custom-accent-picker').value = appConfig.accent;
-  document.getElementById('toggle-dark-mode').checked = Boolean(appConfig.darkMode);
+  document.getElementById('theme-mode').value = mode;
   document.getElementById('sb-url').value = appConfig.supabaseUrl || '';
   document.getElementById('sb-key').value = appConfig.supabaseKey || '';
 }
@@ -927,7 +932,21 @@ function renderWallets() {
         <div class="wallet-tile-bal">${formatMoney(bal)}</div>
       </div>
     `;
-    tile.addEventListener('click', () => openWalletModal(w));
+    if (orderingWallets) {
+      const bar = document.createElement('div');
+      bar.className = 'order-bar';
+      [[-1, '◀', 'Mover antes'], [1, '▶', 'Mover después']].forEach(([step, txt, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = txt;
+        btn.setAttribute('aria-label', label);
+        btn.addEventListener('click', () => moveWallet(w.id, step));
+        bar.appendChild(btn);
+      });
+      tile.appendChild(bar);
+    } else {
+      tile.addEventListener('click', () => openWalletModal(w));
+    }
     grid.appendChild(tile);
 
     const opt = document.createElement('option');
@@ -1040,7 +1059,26 @@ function renderTransactions() {
   });
 }
 
+function sortWallets() {
+  const order = appConfig.walletOrder || [];
+  const pos = w => (order.includes(w.id) ? order.indexOf(w.id) : order.length);
+  appState.wallets.sort((a, b) => pos(a) - pos(b));
+}
+
+function moveWallet(id, step) {
+  const ids = appState.wallets.map(w => w.id);
+  const from = ids.indexOf(id);
+  const to = from + step;
+  if (to < 0 || to >= ids.length) return;
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  appConfig.walletOrder = ids;
+  saveConfig();
+  renderWallets();
+  refreshIcons();
+}
+
 function renderAll() {
+  sortWallets();
   renderSummary();
   renderWallets();
   renderCategories();
@@ -1647,11 +1685,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderTrendChart();
   });
 
-  document.getElementById('toggle-dark-mode').addEventListener('change', (e) => {
-    appConfig.darkMode = e.target.checked;
+  document.getElementById('theme-mode').addEventListener('change', (e) => {
+    appConfig.themeMode = e.target.value;
     saveConfig();
     applyTheme();
-    renderTrendChart();
+    renderAll();
+  });
+  systemDark.addEventListener('change', () => { applyTheme(); renderAll(); });
+  document.getElementById('btn-order-wallets').addEventListener('click', (e) => {
+    orderingWallets = !orderingWallets;
+    e.currentTarget.querySelector('span').textContent = orderingWallets ? 'Listo' : 'Ordenar';
+    renderWallets(); refreshIcons();
   });
 
   document.getElementById('form-auth').addEventListener('submit', async (e) => {
