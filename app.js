@@ -570,6 +570,8 @@ function renderCategoryBreakdown() {
     return { ...cat, total: sum, count };
   });
 
+  // Solo categorías con movimientos en el periodo
+  stats.splice(0, stats.length, ...stats.filter(item => item.count > 0));
   stats.sort((a, b) => b.total - a.total);
 
   const grandTotal = stats.reduce((acc, item) => acc + item.total, 0);
@@ -579,7 +581,7 @@ function renderCategoryBreakdown() {
   container.innerHTML = '';
 
   if (stats.length === 0) {
-    container.innerHTML = '<div class="empty-box">No tienes categorías configuradas en este flujo.</div>';
+    container.innerHTML = '<div class="empty-box">No hay movimientos por categoría en este periodo.</div>';
     return;
   }
 
@@ -1073,8 +1075,7 @@ function moveWallet(id, step) {
   [ids[from], ids[to]] = [ids[to], ids[from]];
   appConfig.walletOrder = ids;
   saveConfig();
-  renderWallets();
-  refreshIcons();
+  renderAll();
 }
 
 function renderAll() {
