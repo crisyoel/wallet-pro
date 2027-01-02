@@ -8,13 +8,13 @@ const MONTH_SHORT_NAMES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO
 
 const WALLET_ICONS = [
   'wallet', 'banknote', 'landmark', 'smartphone', 'bitcoin', 'piggy-bank',
-  'credit-card', 'coins', 'briefcase', 'gem', 'shield-check', 'globe'
+  'credit-card', 'coins', 'briefcase', 'gem', 'shield-check', 'globe', 'dollar-sign', 'store', 'building-2', 'hand-coins', 'vault', 'car'
 ];
 
 const CATEGORY_ICONS = [
   'utensils', 'shopping-bag', 'car', 'bike', 'home', 'zap',
   'landmark', 'ticket', 'heart-pulse', 'gamepad-2', 'gift', 'wrench',
-  'briefcase', 'trending-up', 'dollar-sign', 'award', 'coffee', 'plane'
+  'briefcase', 'trending-up', 'dollar-sign', 'award', 'coffee', 'plane', 'scissors', 'droplets', 'shirt', 'smartphone', 'wifi', 'fuel', 'graduation-cap', 'dumbbell', 'baby', 'dog', 'pill', 'music'
 ];
 
 let supabaseClient = null;
@@ -28,6 +28,7 @@ let deferredInstallPrompt = null;
 let chartPeriod = '7d';        // '7d' | '30d' | '1y' | 'all'
 let netPeriod = '7d';          // '7d' | '30d' | '1y' | 'all'
 let catPeriod = '30d';         // '7d' | '30d' | '1y' | 'all'
+let txRange = 'today';         // 'today' | '7d' | '30d' | 'all'
 let catFlowFilter = 'expense'; // 'expense' | 'income'
 
 const defaultState = {
@@ -119,7 +120,7 @@ function getPeriodRange(periodKey) {
     }
     const startDate = new Date(earliest + 'T00:00:00');
     const diffTime = Math.max(0, now - startDate);
-    const daysCount = Math.min(365, Math.max(7, Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1));
+    const daysCount = Math.max(7, Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1);
     return { startStr: earliest, endStr, label: 'TODO', daysCount };
   }
   if (periodKey === '30d') {
@@ -234,9 +235,7 @@ async function initSupabaseClient() {
     supabaseClient.auth.onAuthStateChange(async (_event, session) => {
       currentUser = session?.user || null;
       updateSyncBadge();
-      if (currentUser) {
-        await pullFromSupabase();
-      }
+      if (currentUser) setTimeout(pullFromSupabase, 0);
     });
 
     updateSyncBadge();
@@ -251,7 +250,83 @@ async function initSupabaseClient() {
   }
 }
 
-async function pullFromSupabase() {
+const PENDING_KEY = 'wallet_pro_pending';
+const OWNER_KEY = 'wallet_pro_owner';
+const TABLES = ['wallets', 'categories', 'transactions', 'goals', 'budgets'];
+const toRow = {
+  wallets: w => ({ id: w.id, name: w.name, type: w.type, initial_balance: w.initialBalance, color: w.color, icon: w.icon }),
+  categories: c => ({ id: c.id, name: c.name, type: c.type, color: c.color, icon: c.icon }),
+  transactions: t => ({ id: t.id, type: t.type, amount: t.amount, date: t.date, note: t.note, wallet_id: t.walletId, category_id: t.categoryId,
+    ...(t.type === 'transfer' ? { from_wallet_id: t.fromWalletId, to_wallet_id: t.toWalletId } : {}) }),
+  goals: g => ({ id: g.id, name: g.name, saved: g.saved, target: g.target, color: g.color }),
+  budgets: b => ({ id: b.id, category_id: b.categoryId, monthly_limit: b.monthlyLimit })
+};
+let syncQueue = Promise.resolve();
+
+function getPending() { return JSON.parse(localStorage.getItem(PENDING_KEY) || '[]'); }
+function setPending(list) { localStorage.setItem(PENDING_KEY, JSON.stringify(list)); }
+function addPending(item) {
+  setPending([...getPending().filter(p => !(p.table === item.table && p.id === item.id)), item]);
+}
+
+async function flushPending() {
+  if (!supabaseClient || !currentUser || localStorage.getItem(OWNER_KEY) !== currentUser.id) return;
+  for (const p of getPending()) {
+    const q = supabaseClient.from(p.table);
+    const { error } = p.row ? await q.upsert({ ...p.row, user_id: currentUser.id }) : await q.delete().eq('id', p.id);
+    if (error) { console.error(p.table, error.message); continue; }
+    const same = JSON.stringify(p);
+    setPending(getPending().filter(x => JSON.stringify(x) !== same));
+  }
+  if (getPending().length) showToast('Hay cambios sin subir. Siguen guardados en este equipo.');
+}
+
+function freshState() {
+  const s = structuredClone(defaultState);
+  s.wallets = s.wallets.map(w => ({ ...w, id: generateId('w'), initialBalance: 0, sample: true }));
+  s.categories = s.categories.map(c => ({ ...c, id: generateId('c'), sample: true }));
+  return { ...s, transactions: [], goals: [], budgets: [] };
+}
+
+// Primera vez con esta cuenta: sube lo que solo existe en este equipo
+async function linkAccount() {
+  const owner = localStorage.getItem(OWNER_KEY);
+  if (owner === currentUser.id) return true;
+  if (owner) {
+    if (getPending().length) { showToast('Este equipo tiene cambios de otra cuenta sin subir'); return false; }
+    appState = freshState();
+  }
+  const res = await Promise.all(TABLES.map(t => supabaseClient.from(t).select('id')));
+  if (res.some(r => r.error)) return false;
+  const hasCloud = res[0].data.length > 0;
+  const defaults = TABLES.flatMap(t => defaultState[t].map(x => x.id));
+  const demo = ['tx-1', 'tx-2', 'g-1', 'b-1'];
+  TABLES.forEach((table, i) => {
+    const inCloud = new Set(res[i].data.map(r => r.id));
+    appState[table].forEach(item => {
+      if (inCloud.has(item.id) || demo.includes(item.id)) return;
+      if (hasCloud && (item.sample || defaults.includes(item.id))) return;
+      addPending({ table, id: item.id, row: toRow[table](item) });
+    });
+  });
+  localStorage.setItem(OWNER_KEY, currentUser.id);
+  return true;
+}
+
+// Solo descarga si todo lo local ya está en la nube
+function pullFromSupabase() {
+  syncQueue = syncQueue.then(async () => {
+    if (!supabaseClient || !currentUser) return false;
+    if (!(await linkAccount())) return false;
+    await flushPending();
+    if (getPending().length) return false;
+    await downloadFromSupabase();
+    return true;
+  }).catch(err => { console.error(err); return false; });
+  return syncQueue;
+}
+
+async function downloadFromSupabase() {
   if (!supabaseClient || !currentUser) return;
   try {
     const [wRes, cRes, tRes, gRes, bRes] = await Promise.all([
@@ -312,17 +387,16 @@ async function pullFromSupabase() {
   }
 }
 
-async function pushToSupabase(table, payload) {
-  if (!supabaseClient || !currentUser) return;
-  const record = { ...payload, user_id: currentUser.id };
-  const { error } = await supabaseClient.from(table).upsert(record);
-  if (error) console.error(`Error upsert ${table}:`, error.message);
+async function pushToSupabase(table, row) {
+  if (!localStorage.getItem(OWNER_KEY)) return;
+  addPending({ table, id: row.id, row });
+  await flushPending();
 }
 
 async function deleteFromSupabase(table, id) {
-  if (!supabaseClient || !currentUser) return;
-  const { error } = await supabaseClient.from(table).delete().eq('id', id);
-  if (error) console.error(`Error delete ${table}:`, error.message);
+  if (!localStorage.getItem(OWNER_KEY)) return;
+  addPending({ table, id });
+  await flushPending();
 }
 
 // ==========================================
@@ -459,8 +533,8 @@ function renderTrendChart() {
         },
         y: {
           ticks: { color: mutedColor, maxTicksLimit: 5, font: { size: 10 } },
-          grid: { color: gridColor, drawTicks: false, tickBorderDash: [5, 5] },
-          border: { display: false }
+          grid: { color: gridColor, drawTicks: false },
+          border: { display: false, dash: [5, 5] }
         }
       }
     }
@@ -818,9 +892,9 @@ function renderNetPerformanceCard() {
           border: { display: false }
         },
         y: {
-          ticks: { color: mutedColor, maxTicksLimit: 5, font: { size: 10 } },
-          grid: { color: gridColor, drawTicks: false, tickBorderDash: [5, 5] },
-          border: { display: false }
+          ticks: { color: mutedColor, maxTicksLimit: 4, font: { size: 10 } },
+          grid: { color: gridColor, drawTicks: false },
+          border: { display: false, dash: [5, 5] }
         }
       }
     }
@@ -897,8 +971,15 @@ function renderTransactions() {
   const walletFilter = document.getElementById('filter-wallet').value;
   list.innerHTML = '';
 
+  const day = document.getElementById('tx-day').value;
+  const query = document.getElementById('tx-search').value.trim().toLowerCase();
+  const since = { today: getTodayStr(), '7d': getDaysAgoStr(6), '30d': getDaysAgoStr(29), all: '' }[txRange];
+
   const filtered = appState.transactions
     .filter(tx => {
+      if (day ? tx.date !== day : (tx.date < since || (txRange === 'today' && tx.date !== since))) return false;
+      const cat = appState.categories.find(c => c.id === tx.categoryId);
+      if (query && !`${tx.note || ''} ${cat ? cat.name : 'transferencia'}`.toLowerCase().includes(query)) return false;
       if (walletFilter === 'all') return true;
       if (tx.type === 'transfer') return tx.fromWalletId === walletFilter || tx.toWalletId === walletFilter;
       return tx.walletId === walletFilter;
@@ -1151,8 +1232,10 @@ function openTransferModal(existingTx = null, presetFromId = null) {
     document.getElementById('tf-date').value = existingTx.date;
     document.getElementById('tf-note').value = existingTx.note || '';
     document.getElementById('form-transfer').dataset.editId = existingTx.id;
+    document.getElementById('btn-delete-transfer').classList.remove('hidden');
   } else {
     document.getElementById('form-transfer').dataset.editId = '';
+    document.getElementById('btn-delete-transfer').classList.add('hidden');
     fromSel.value = presetFromId || appState.wallets[0].id;
     const secondWallet = appState.wallets.find(w => w.id !== fromSel.value) || appState.wallets[0];
     toSel.value = secondWallet.id;
@@ -1189,7 +1272,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   registerPWA();
   applyTheme();
   renderAll();
-  await initSupabaseClient();
 
   document.querySelectorAll('.seg-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1416,6 +1498,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('btn-delete-wallet').addEventListener('click', async () => {
     const id = document.getElementById('wallet-id').value;
+    if (appState.transactions.some(t => [t.walletId, t.fromWalletId, t.toWalletId].includes(id))) { showToast('Esta cartera tiene movimientos. Muévelos o elimínalos primero.'); return; }
     if (!id || !confirm('¿Eliminar esta cartera?')) return;
     appState.wallets = appState.wallets.filter(w => w.id !== id);
     saveLocalState();
@@ -1454,6 +1537,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('btn-delete-cat').addEventListener('click', async () => {
     const id = document.getElementById('cat-id').value;
+    if (appState.transactions.some(t => t.categoryId === id) || appState.budgets.some(b => b.categoryId === id)) { showToast('Esta categoría está en uso'); return; }
     if (!id || !confirm('¿Eliminar esta categoría?')) return;
     appState.categories = appState.categories.filter(c => c.id !== id);
     saveLocalState();
@@ -1630,8 +1714,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btn-logout').addEventListener('click', async () => {
+    await flushPending();
+    if (getPending().length) { showToast('No cierres sesión: hay cambios sin subir'); return; }
+    if (!confirm('Se quitarán los datos de este equipo (siguen en la nube). ¿Salir?')) return;
     if (supabaseClient) {
       await supabaseClient.auth.signOut();
+      localStorage.removeItem(OWNER_KEY);
+      appState = freshState();
+      saveLocalState();
+      renderAll();
     }
     currentUser = null;
     updateSyncBadge();
@@ -1643,8 +1734,33 @@ document.addEventListener('DOMContentLoaded', async () => {
       showToast('Inicia sesión primero');
       return;
     }
-    await pullFromSupabase();
-    showToast('Sincronizado con la nube');
+    const ok = await pullFromSupabase();
+    showToast(ok ? 'Sincronizado con la nube' : 'No se pudo sincronizar todo');
+  });
+
+  document.querySelectorAll('.range-btn').forEach(btn => btn.addEventListener('click', () => {
+    txRange = btn.dataset.range;
+    document.getElementById('tx-day').value = '';
+    document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b === btn));
+    renderTransactions(); refreshIcons();
+  }));
+  ['tx-day', 'tx-search'].forEach(id => document.getElementById(id).addEventListener('input', () => {
+    if (id === 'tx-day') document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+    renderTransactions(); refreshIcons();
+  }));
+  document.getElementById('btn-delete-transfer').addEventListener('click', async () => {
+    const id = document.getElementById('form-transfer').dataset.editId;
+    if (!id || !confirm('¿Eliminar esta transferencia?')) return;
+    appState.transactions = appState.transactions.filter(t => t.id !== id);
+    saveLocalState(); renderAll();
+    document.getElementById('modal-transfer').classList.add('hidden');
+    await deleteFromSupabase('transactions', id);
+  });
+  document.getElementById('btn-backup').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' }));
+    a.download = `wallet-copia-${getTodayStr()}.json`;
+    a.click();
   });
 
   document.getElementById('btn-install-pwa').addEventListener('click', async () => {
@@ -1654,4 +1770,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     deferredInstallPrompt = null;
     document.getElementById('install-pwa-box').classList.add('hidden');
   });
+
+  await initSupabaseClient();
 });
