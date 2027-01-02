@@ -113,6 +113,14 @@
             </select>
           </div>
         </div>
+        <div class="tx-filters">
+          <button type="button" class="range-btn active" data-range="today">Hoy</button>
+          <button type="button" class="range-btn" data-range="7d">7 días</button>
+          <button type="button" class="range-btn" data-range="30d">30 días</button>
+          <button type="button" class="range-btn" data-range="all">Todo</button>
+          <input type="date" id="tx-day" aria-label="Elegir un día">
+          <input type="search" id="tx-search" placeholder="Buscar nota o categoría">
+        </div>
         <ul id="transactions-list" class="tx-feed"></ul>
       </section>
 
@@ -591,6 +599,7 @@
         </div>
 
         <div class="modal-footer-actions">
+          <button type="button" id="btn-delete-transfer" class="btn-danger hidden">Eliminar</button>
           <button type="submit" class="btn-primary flex-1">Confirmar Transferencia</button>
         </div>
       </form>
@@ -615,6 +624,10 @@
         <button type="button" id="btn-install-pwa" class="btn-primary full-width">
           <i data-lucide="download" class="icon-xs"></i> Instalar Aplicación en Dispositivo
         </button>
+      </div>
+
+      <div class="config-block">
+        <button type="button" id="btn-backup" class="btn-secondary full-width">Descargar copia de mis datos</button>
       </div>
 
       <!-- APARIENCIA -->
