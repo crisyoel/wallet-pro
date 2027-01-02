@@ -921,6 +921,7 @@ function renderWallets() {
 
     const tile = document.createElement('div');
     tile.className = 'wallet-tile';
+    tile.dataset.id = w.id;
     tile.style.background = `linear-gradient(135deg, ${w.color}, color-mix(in srgb, ${w.color} 72%, #000))`;
     tile.innerHTML = `
       <div class="wallet-tile-top">
@@ -1075,7 +1076,20 @@ function moveWallet(id, step) {
   [ids[from], ids[to]] = [ids[to], ids[from]];
   appConfig.walletOrder = ids;
   saveConfig();
+
+  // Animación: cada tarjeta se desliza desde donde estaba
+  const tiles = () => [...document.querySelectorAll('.wallet-tile')];
+  const before = new Map(tiles().map(t => [t.dataset.id, t.getBoundingClientRect()]));
   renderAll();
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  tiles().forEach(t => {
+    const old = before.get(t.dataset.id);
+    if (!old || !t.animate) return;
+    const now = t.getBoundingClientRect();
+    const dx = old.left - now.left;
+    const dy = old.top - now.top;
+    if (dx || dy) t.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
+  });
 }
 
 function renderAll() {
