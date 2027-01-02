@@ -211,6 +211,7 @@
             <p class="section-sub">Toca una tarjeta para editar</p>
           </div>
           <div class="header-actions-row">
+            <button id="btn-order-wallets" class="btn-soft"><span>Ordenar</span></button>
             <button id="btn-open-transfer" class="btn-soft">
               <i data-lucide="arrow-left-right" class="icon-xs"></i>
               <span>Transferir</span>
@@ -643,8 +644,12 @@
         </div>
 
         <label class="toggle-line">
-          <span>Modo Oscuro</span>
-          <input type="checkbox" id="toggle-dark-mode">
+          <span>Apariencia</span>
+          <select id="theme-mode" class="modern-select">
+            <option value="auto">Automático (sistema)</option>
+            <option value="light">Claro</option>
+            <option value="dark">Oscuro</option>
+          </select>
         </label>
       </div>
 
